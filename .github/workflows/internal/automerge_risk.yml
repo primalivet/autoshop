@@ -1,4 +1,4 @@
-name: Factory automerge risk
+name: Verification automerge risk
 
 on:
   workflow_call:
@@ -74,7 +74,7 @@ jobs:
           gh pr diff "$PR" > /tmp/pr.diff
           # TODO: replace with your agent invocation.
           # Contract:
-          #   input:  reviewers/automerge-risk/instructions.md
+          #   input:  .github/workflows/internal/reviewers/automerge-risk/instructions.md
           #           + /tmp/verdicts.md + /tmp/factory-reviews.md
           #           + /tmp/pr.diff + the working tree (PR head)
           #   model:  $MODEL (empty string = caller default)

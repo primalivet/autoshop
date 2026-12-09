@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   verify:
-    uses: primalivet/swf_actions/.github/workflows/factory_verification.yml@main
+    uses: primalivet/swf_actions/.github/workflows/verification.yml@main
     with:
       pr_number: ${{ github.event.pull_request.number }}
       model: ''                       # set the model all reviewers use

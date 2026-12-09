@@ -1,4 +1,4 @@
-name: Factory verification
+name: Verification
 
 on:
   workflow_call:
@@ -84,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.reviewers) }}
-    uses: ./.github/workflows/reviewer.yml
+    uses: ./.github/workflows/internal/reviewer.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       reviewer: ${{ matrix.name }}
@@ -99,7 +99,7 @@ jobs:
   automerge-risk:
     needs: review
     if: always() && inputs.run_automerge_risk
-    uses: ./.github/workflows/automerge_risk.yml
+    uses: ./.github/workflows/internal/automerge_risk.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       model: ${{ inputs.model }}

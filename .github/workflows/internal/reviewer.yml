@@ -7,7 +7,7 @@ on:
         required: true
         type: number
       reviewer:
-        description: "Reviewer name; instructions live in reviewers/<name>/instructions.md"
+        description: "Reviewer name; instructions live in .github/workflows/internal/reviewers/<name>/instructions.md"
         required: true
         type: string
       model:
@@ -52,7 +52,8 @@ jobs:
           gh pr diff "$PR" > /tmp/pr.diff
           # TODO: replace with your agent invocation.
           # Contract:
-          #   input:  reviewers/$REVIEWER/instructions.md + /tmp/pr.diff +
+          #   input:  .github/workflows/internal/reviewers/$REVIEWER/instructions.md
+          #           + /tmp/pr.diff +
           #           the working tree (PR head)
           #   model:  $MODEL (empty string = caller default)
           #   output: review.md — full markdown review whose LAST line is
