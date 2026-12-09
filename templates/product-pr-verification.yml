@@ -1,0 +1,20 @@
+name: Factory verification
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify:
+    uses: primalivet/swf_actions/.github/workflows/factory_verification.yml@main
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      model: ''                       # set the model all reviewers use
+      # model_map: '{"docs":"other-model"}'
+      # run_docs: false               # toggles per reviewer
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

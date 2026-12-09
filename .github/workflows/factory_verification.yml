@@ -1,0 +1,145 @@
+name: Factory verification
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: number
+      model:
+        description: "Model used by all reviewers unless overridden in model_map"
+        required: false
+        type: string
+        default: ''
+      model_map:
+        description: "Optional per-reviewer model override, e.g. '{\"docs\":\"other-model\"}'"
+        required: false
+        type: string
+        default: '{}'
+      run_security:
+        required: false
+        type: boolean
+        default: true
+      run_adversarial:
+        required: false
+        type: boolean
+        default: true
+      run_code:
+        required: false
+        type: boolean
+        default: true
+      run_comments:
+        required: false
+        type: boolean
+        default: true
+      run_docs:
+        required: false
+        type: boolean
+        default: true
+      run_automerge_risk:
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      FACTORY_TOKEN:
+        required: true
+      MODEL_API_KEY:
+        required: true
+    outputs:
+      verdict:
+        description: "GREEN or RED across all enabled reviewers"
+        value: ${{ jobs.verdict.outputs.verdict }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      reviewers: ${{ steps.build.outputs.reviewers }}
+    steps:
+      - id: build
+        env:
+          SECURITY: ${{ inputs.run_security }}
+          ADVERSARIAL: ${{ inputs.run_adversarial }}
+          CODE: ${{ inputs.run_code }}
+          COMMENTS: ${{ inputs.run_comments }}
+          DOCS: ${{ inputs.run_docs }}
+        run: |
+          list='[]'
+          add() { if [ "$2" = "true" ]; then list=$(jq --arg n "$1" '. + [{name:$n}]' <<<"$list"); fi; }
+          add security "$SECURITY"
+          add adversarial "$ADVERSARIAL"
+          add code "$CODE"
+          add comments "$COMMENTS"
+          add docs "$DOCS"
+          echo "reviewers=$list" >> "$GITHUB_OUTPUT"
+
+  review:
+    needs: matrix
+    if: length(fromJSON(needs.matrix.outputs.reviewers)) > 0
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.reviewers) }}
+    uses: ./.github/workflows/reviewer.yml
+    with:
+      pr_number: ${{ inputs.pr_number }}
+      reviewer: ${{ matrix.name }}
+      model: ${{ fromJSON(inputs.model_map)[matrix.name] || inputs.model }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+
+  # Aggregator: runs after all other reviewers, reads their verdicts (artifacts)
+  # and their review comments on the PR. GREEN lets GitHub auto-merge proceed
+  # when this check is required; RED fails the check and holds the merge.
+  automerge-risk:
+    needs: review
+    if: always() && inputs.run_automerge_risk
+    uses: ./.github/workflows/automerge_risk.yml
+    with:
+      pr_number: ${{ inputs.pr_number }}
+      model: ${{ inputs.model }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+
+  verdict:
+    needs: [review, automerge-risk]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      verdict: ${{ steps.aggregate.outputs.verdict }}
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: 'verdict-*'
+          path: verdicts
+
+      - id: aggregate
+        run: |
+          red=0
+          any=0
+          for f in verdicts/verdict-*/verdict.txt; do
+            [ -e "$f" ] || continue
+            any=1
+            n=$(basename "$(dirname "$f")" | sed 's/^verdict-//')
+            v=$(cat "$f")
+            echo "- $n: $v" >> rollup.md
+            [ "$v" = "GREEN" ] || red=1
+          done
+          if [ "$any" -ne 1 ]; then
+            echo "::error::No reviewer verdicts found"
+            exit 1
+          fi
+          if [ "$red" -eq 1 ]; then v=RED; else v=GREEN; fi
+          echo "verdict=$v" >> "$GITHUB_OUTPUT"
+          { echo "## 🏭 Factory verification: **$v**"; echo; cat rollup.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce aggregate
+        if: steps.aggregate.outputs.verdict == 'RED'
+        run: exit 1

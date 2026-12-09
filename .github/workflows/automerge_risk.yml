@@ -1,0 +1,116 @@
+name: Factory automerge risk
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: number
+      model:
+        required: false
+        type: string
+        default: ''
+    secrets:
+      FACTORY_TOKEN:
+        required: true
+      MODEL_API_KEY:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  risk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+          fetch-depth: 0
+
+      - name: Download reviewer verdicts
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 'verdict-*'
+          path: verdicts
+
+      - name: Collect reviewer verdicts and reviews
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          : > /tmp/verdicts.md
+          if compgen -G "verdicts/verdict-*/verdict.txt" > /dev/null; then
+            for f in verdicts/verdict-*/verdict.txt; do
+              n=$(basename "$(dirname "$f")" | sed 's/^verdict-//')
+              echo "- $n: $(cat "$f")" >> /tmp/verdicts.md
+            done
+          else
+            echo "- (no other reviewers ran)" >> /tmp/verdicts.md
+          fi
+
+          gh pr view "$PR" --json comments --jq '
+            [.comments[]
+             | .body as $b
+             | select($b | test("<!-- factory-review:[a-z-]+ -->"))
+             | {name: ($b | capture("<!-- factory-review:(?<n>[a-z-]+) -->").n),
+                body: $b}]
+            | map(select(.name != "automerge-risk"))
+            | group_by(.name)
+            | map(last)
+            | .[]
+            | "### factory review: \(.name)\n\(.body)\n"' > /tmp/factory-reviews.md || true
+
+      - name: Run risk reviewer agent
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          PR: ${{ inputs.pr_number }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          gh pr diff "$PR" > /tmp/pr.diff
+          # TODO: replace with your agent invocation.
+          # Contract:
+          #   input:  reviewers/automerge-risk/instructions.md
+          #           + /tmp/verdicts.md + /tmp/factory-reviews.md
+          #           + /tmp/pr.diff + the working tree (PR head)
+          #   model:  $MODEL (empty string = caller default)
+          #   output: review.md — merge-risk summary whose LAST line is
+          #           exactly "FACTORY-VERDICT: GREEN" or "FACTORY-VERDICT: RED"
+          echo "placeholder: run automerge-risk agent with model '$MODEL'" > review.md
+          echo "FACTORY-VERDICT: RED" >> review.md
+
+      - name: Extract verdict (deterministic)
+        id: verdict
+        run: |
+          v=$(tail -n 1 review.md | grep -oE 'FACTORY-VERDICT: (GREEN|RED)' | awk '{print $2}')
+          if [ -z "$v" ]; then v=RED; fi
+          echo "$v" > verdict.txt
+          echo "verdict=$v" >> "$GITHUB_OUTPUT"
+          echo "AUTO-MERGE: $([ "$v" = GREEN ] && echo SAFE || echo UNSAFE)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post review comment
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          {
+            echo "## 🏭 Factory review — \`automerge-risk\`"
+            echo
+            echo "<!-- factory-review:automerge-risk -->"
+            echo
+            cat review.md
+          } > comment.md
+          gh pr comment "$PR" --body-file comment.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdict-automerge-risk
+          path: verdict.txt
+
+      - name: RED fails the check (auto-merge holds)
+        if: steps.verdict.outputs.verdict == 'RED'
+        run: exit 1

@@ -1,0 +1,50 @@
+name: Factory orchestrate
+
+on:
+  workflow_call:
+    inputs:
+      issue_number:
+        description: "Issue whose label moved"
+        required: true
+        type: number
+      stage:
+        description: "Label that triggered this run: new | triaged | planned | building"
+        required: true
+        type: string
+    secrets:
+      FACTORY_TOKEN:
+        required: true
+
+permissions:
+  issues: write
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: factory-issue-${{ inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: inputs.stage == 'new'
+    uses: ./.github/workflows/triage.yml
+    with:
+      issue_number: ${{ inputs.issue_number }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+
+  plan:
+    if: inputs.stage == 'triaged'
+    uses: ./.github/workflows/plan.yml
+    with:
+      issue_number: ${{ inputs.issue_number }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+
+  build:
+    if: inputs.stage == 'planned' || inputs.stage == 'building'
+    uses: ./.github/workflows/build.yml
+    with:
+      issue_number: ${{ inputs.issue_number }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}

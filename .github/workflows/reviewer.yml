@@ -1,0 +1,93 @@
+name: Factory reviewer
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: number
+      reviewer:
+        description: "Reviewer name; instructions live in reviewers/<name>/instructions.md"
+        required: true
+        type: string
+      model:
+        required: false
+        type: string
+        default: ''
+    secrets:
+      FACTORY_TOKEN:
+        required: true
+      MODEL_API_KEY:
+        required: true
+    outputs:
+      verdict:
+        description: "GREEN or RED"
+        value: ${{ jobs.review.outputs.verdict }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+          fetch-depth: 0
+
+      - name: Run reviewer agent
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          PR: ${{ inputs.pr_number }}
+          REVIEWER: ${{ inputs.reviewer }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          git fetch origin main --depth 1 || true
+          gh pr diff "$PR" > /tmp/pr.diff
+          # TODO: replace with your agent invocation.
+          # Contract:
+          #   input:  reviewers/$REVIEWER/instructions.md + /tmp/pr.diff +
+          #           the working tree (PR head)
+          #   model:  $MODEL (empty string = caller default)
+          #   output: review.md — full markdown review whose LAST line is
+          #           exactly "FACTORY-VERDICT: GREEN" or "FACTORY-VERDICT: RED"
+          echo "placeholder: run $REVIEWER agent with model '$MODEL'" > review.md
+          echo "FACTORY-VERDICT: RED" >> review.md
+
+      - name: Extract verdict (deterministic)
+        id: verdict
+        run: |
+          v=$(tail -n 1 review.md | grep -oE 'FACTORY-VERDICT: (GREEN|RED)' | awk '{print $2}')
+          if [ -z "$v" ]; then v=RED; fi
+          echo "$v" > verdict.txt
+          echo "verdict=$v" >> "$GITHUB_OUTPUT"
+          echo "FACTORY-REVIEW ${{ inputs.reviewer }}: $v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post review comment
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          {
+            echo "## 🏭 Factory review — \`${{ inputs.reviewer }}\`"
+            echo
+            echo "<!-- factory-review:${{ inputs.reviewer }} -->"
+            echo
+            cat review.md
+          } > comment.md
+          gh pr comment "$PR" --body-file comment.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdict-${{ inputs.reviewer }}
+          path: verdict.txt
+
+      - name: RED fails the job
+        if: steps.verdict.outputs.verdict == 'RED'
+        run: exit 1
