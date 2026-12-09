@@ -19,6 +19,14 @@ jobs:
       model: ''                       # set the model all reviewers use
       # model_map: '{"docs":"other-model"}'
       # run_docs: false               # toggles per reviewer
+      run_oracle: false
+      # oracle_config: |              # omit for factory defaults
+      #   oracles:
+      #     protected_paths:
+      #       enabled: true
+      #       paths:
+      #         - ".github/workflows/**"
+      #       bypass_label: oracle-bypass
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

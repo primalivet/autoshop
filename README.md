@@ -33,9 +33,9 @@ The `automerge-risk` reviewer reads three inputs: the mechanical verdicts (passe
 
 ## Oracles
 
-Model reviewers judge; oracles decide on facts. An oracle is a scripted check driven by config, with no model in the loop, so its result is fully reproducible. The `oracle` job runs beside the reviewers and its verdict flows into the aggregate and into `automerge-risk` like any other.
+Model reviewers judge; oracles decide on facts. An oracle is a scripted check driven by config, with no model in the loop, so its result is fully reproducible.
 
-The config lives in `oracles.yml` at the root of the factory repo. A consuming repo can keep its own `oracles.yml` at its repo root to override the defaults.
+The oracle is opt-in. The consuming repo sets `run_oracle: true` in its verification workflow, alongside the reviewer toggles. Its config is the `oracle_config` input, written in the same schema as the factory's `oracles.yml`. Leaving `oracle_config` empty applies the factory defaults.
 
 ```yaml
 oracles:
@@ -53,7 +53,7 @@ oracles:
 Two oracles ship today, and both report exactly which file and which rule triggered them:
 
 - `codeowners` — if the repo has a CODEOWNERS file, any changed file that an owner claims must be approved. Matching follows the same rules GitHub uses: later entries in the file win, a pattern ending in `/` covers the whole directory, and a pattern without a slash matches the file name anywhere.
-- `protected_paths` — plain glob patterns, such as the workflow directory and the oracle config itself. Protecting those files means weakening the factory is itself a protected change.
+- `protected_paths` — plain glob patterns, such as the workflow directory and the oracle config itself. Protecting those files means weakening the factory is itself a protected change. Because the oracle config lives inside the consumer's workflow file, changing it also touches a protected path, so the oracle guards its own configuration.
 
 When an oracle fails, the check fails and the comment on the pull request lists every trigger: the file, the rule, and the owners. Nothing needs a model to explain.
 
@@ -77,7 +77,7 @@ The gate must not be a required check itself. It waits on required checks and wo
    - `FACTORY_TOKEN` — a token with `repo` and `workflow` scopes
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `product-pr-verification.yml`, set the `model` input. Use `model_map` to give a single reviewer a different model, and the `run_*` inputs to turn reviewers on or off.
-4. Optionally keep your own `oracles.yml` at the repo root to choose your protections.
+4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` for protections other than the factory defaults.
 5. To enable auto-merge, allow auto-merge in the repo settings, make `Verification automerge risk / risk` a required check in branch protection, and enable auto-merge on the pull request. Make the `Verification / oracle` check required too if an oracle failure should hold the merge.
 
 ## How the agent placeholders get replaced
@@ -91,7 +91,7 @@ Each workflow that needs a model contains a step marked `placeholder`. The step 
 - `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
 - `.github/workflows/internal/` — partials called by the public workflows: `triage.yml`, `plan.yml`, `build.yml`, `reviewer.yml`, `automerge_risk.yml`, `oracle.yml`.
 - `.github/workflows/internal/reviewers/<name>/instructions.md` — one prompt per reviewer.
-- `oracles.yml` — factory-default oracle config; a consuming repo can override it with its own file at the repo root.
+- `oracles.yml` — factory-default oracle config, used when a caller passes no `oracle_config` input.
 - `templates/` — the three files to copy into a consuming repo.
 
 Adding a reviewer takes two steps: create `internal/reviewers/<name>/instructions.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.

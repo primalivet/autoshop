@@ -6,6 +6,11 @@ on:
       pr_number:
         required: true
         type: number
+      oracle_config:
+        description: "Oracle config as YAML. Empty = factory defaults from oracles.yml."
+        required: false
+        type: string
+        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
@@ -32,11 +37,13 @@ jobs:
       - name: Read oracle config
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          ORACLE_CONFIG: ${{ inputs.oracle_config }}
         run: |
-          # A consuming repo can override the factory defaults by keeping its
-          # own oracles.yml at the repo root.
-          if [ -f oracles.yml ]; then
-            echo "config source: consuming repo" >> "$GITHUB_STEP_SUMMARY"
+          # The config comes from the caller's oracle_config input; when the
+          # caller passes nothing, the factory defaults in oracles.yml apply.
+          if [ -n "$ORACLE_CONFIG" ]; then
+            printf '%s\n' "$ORACLE_CONFIG" > oracles.yml
+            echo "config source: consumer workflow input" >> "$GITHUB_STEP_SUMMARY"
           else
             gh api "repos/$FACTORY_REPO/contents/oracles.yml" --jq .content | base64 -d > oracles.yml
             echo "config source: factory defaults" >> "$GITHUB_STEP_SUMMARY"

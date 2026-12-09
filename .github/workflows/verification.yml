@@ -40,6 +40,16 @@ on:
         required: false
         type: boolean
         default: true
+      run_oracle:
+        description: "Run the deterministic oracle check (config-driven, no model)"
+        required: false
+        type: boolean
+        default: false
+      oracle_config:
+        description: "Oracle config as YAML, same schema as oracles.yml. Empty = factory defaults."
+        required: false
+        type: string
+        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
@@ -110,9 +120,11 @@ jobs:
   # Deterministic config-driven guard (no model). Runs beside the reviewers;
   # its artifact feeds the aggregate verdict and the automerge-risk reviewer.
   oracle:
+    if: inputs.run_oracle
     uses: ./.github/workflows/internal/oracle.yml
     with:
       pr_number: ${{ inputs.pr_number }}
+      oracle_config: ${{ inputs.oracle_config }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
 
