@@ -2,7 +2,7 @@ name: Factory gate
 
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened, synchronize, labeled]
 
 permissions:
   issues: write
@@ -11,6 +11,9 @@ permissions:
 
 jobs:
   gate:
+    # Re-run after an oracle bypass so the gate can move the issue out of
+    # blocked once the PR is green.
+    if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
     uses: primalivet/swf_actions/.github/workflows/gate.yml@main
     with:
       pr_number: ${{ github.event.pull_request.number }}

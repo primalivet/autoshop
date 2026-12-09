@@ -55,7 +55,9 @@ jobs:
           PR: ${{ inputs.pr_number }}
         run: |
           gh pr comment "$PR" --body "🏭 all required checks green — issue #$ISSUE → done"
-          gh issue edit "$ISSUE" --remove-label building --add-label done
+          gh issue edit "$ISSUE" --remove-label building || true
+          gh issue edit "$ISSUE" --remove-label blocked || true
+          gh issue edit "$ISSUE" --add-label done
 
       - name: Retry or block
         if: steps.checks.outputs.red == 'true'
@@ -64,6 +66,16 @@ jobs:
           ISSUE: ${{ steps.issue.outputs.number }}
           PR: ${{ inputs.pr_number }}
         run: |
+          # An oracle failure is a policy decision, not a defect the build
+          # agent can fix: retrying would burn two runs for nothing. The
+          # oracle sets this label before its check turns red, so it is
+          # always present by the time the gate looks.
+          if gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx 'oracle-failed'; then
+            gh pr comment "$PR" --body "🏭 oracle failure — issue #$ISSUE → blocked. See the oracle comment on this PR for what triggered it. Add the bypass label to accept the risk, or change the plan."
+            gh issue edit "$ISSUE" --remove-label building || true
+            gh issue edit "$ISSUE" --add-label blocked
+            exit 0
+          fi
           fails=$(gh pr view "$PR" --json comments \
             --jq '[.comments[] | select(.body == "gate:red")] | length')
           if [ "$fails" -ge 2 ]; then

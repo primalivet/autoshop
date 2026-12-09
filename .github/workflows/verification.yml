@@ -107,8 +107,17 @@ jobs:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
+  # Deterministic config-driven guard (no model). Runs beside the reviewers;
+  # its artifact feeds the aggregate verdict and the automerge-risk reviewer.
+  oracle:
+    uses: ./.github/workflows/internal/oracle.yml
+    with:
+      pr_number: ${{ inputs.pr_number }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+
   verdict:
-    needs: [review, automerge-risk]
+    needs: [review, automerge-risk, oracle]
     if: always()
     runs-on: ubuntu-latest
     outputs:

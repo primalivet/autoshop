@@ -1,0 +1,200 @@
+name: Verification oracle
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: number
+    secrets:
+      FACTORY_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  FACTORY_REPO: primalivet/swf_actions
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+          fetch-depth: 0
+
+      - name: Read oracle config
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+        run: |
+          # A consuming repo can override the factory defaults by keeping its
+          # own oracles.yml at the repo root.
+          if [ -f oracles.yml ]; then
+            echo "config source: consuming repo" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh api "repos/$FACTORY_REPO/contents/oracles.yml" --jq .content | base64 -d > oracles.yml
+            echo "config source: factory defaults" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Ensure PyYAML
+        run: python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
+
+      - name: Collect inputs
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          gh pr diff "$PR" --name-only > /tmp/changed-files.txt
+          gh pr view "$PR" --json labels --jq '.labels[].name' > /tmp/pr-labels.txt || true
+
+      - name: Evaluate oracles
+        run: |
+          python3 - <<'__ORACLE__'
+          import fnmatch
+          import os
+
+          import yaml
+
+          REPO = os.environ.get("GITHUB_WORKSPACE", ".")
+          changed = [l.strip() for l in open("/tmp/changed-files.txt") if l.strip()]
+          labels = set(l.strip() for l in open("/tmp/pr-labels.txt") if l.strip())
+
+          with open(os.path.join(REPO, "oracles.yml")) as f:
+              oracles = (yaml.safe_load(f) or {}).get("oracles", {})
+
+          def codeowners_match(path, pattern):
+              if pattern.startswith("/"):
+                  pattern = pattern[1:]
+              if pattern.endswith("/"):
+                  return path.startswith(pattern) or path == pattern[:-1]
+              if "/" in pattern:
+                  return fnmatch.fnmatch(path, pattern) or fnmatch.fnmatch(path, pattern + "/*")
+              return fnmatch.fnmatch(os.path.basename(path), pattern)
+
+          findings = []
+
+          co = oracles.get("codeowners", {})
+          if co.get("enabled"):
+              co_path = None
+              for cand in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+                  if os.path.exists(os.path.join(REPO, cand)):
+                      co_path = cand
+                      break
+              if co_path:
+                  rules = []
+                  for line in open(os.path.join(REPO, co_path)):
+                      line = line.strip()
+                      if not line or line.startswith("#"):
+                          continue
+                      parts = line.split()
+                      rules.append((parts[0], parts[1:]))
+                  for path in changed:
+                      owners = None
+                      for pattern, own in rules:
+                          if codeowners_match(path, pattern):
+                              owners = own
+                      if owners:
+                          findings.append((
+                              "codeowners",
+                              "`%s` is owned by %s (rule in `%s`)"
+                              % (path, ", ".join("`%s`" % o for o in owners), co_path),
+                          ))
+
+          pp = oracles.get("protected_paths", {})
+          if pp.get("enabled"):
+              for pattern in pp.get("paths", []):
+                  for path in changed:
+                      if fnmatch.fnmatch(path, pattern):
+                          findings.append((
+                              "protected_paths",
+                              "`%s` matches protected pattern `%s`" % (path, pattern),
+                          ))
+
+          bypass_labels = set()
+          for o in oracles.values():
+              if isinstance(o, dict) and o.get("enabled"):
+                  bypass_labels.add(o.get("bypass_label", "oracle-bypass"))
+          bypassed = bool(bypass_labels & labels)
+
+          lines = []
+          verdict = "GREEN"
+          if findings:
+              lines.append("The following protected changes were detected:")
+              lines.append("")
+              for name, detail in findings:
+                  lines.append("- **%s**: %s" % (name, detail))
+              if bypassed:
+                  lines.append("")
+                  lines.append(
+                      "Bypassed with label %s. This run does not block the merge."
+                      % ", ".join("`%s`" % b for b in sorted(bypass_labels))
+                  )
+              else:
+                  verdict = "RED"
+                  lines.append("")
+                  lines.append(
+                      "Merge is blocked. Add the bypass label to accept the risk, "
+                      "or change the pull request."
+                  )
+          else:
+              lines.append("No protected files were touched by this pull request.")
+
+          if not oracles:
+              lines.append("No oracles are enabled in the config; this check passed by default.")
+
+          with open("/tmp/oracle.md", "w") as f:
+              f.write("\n".join(lines) + "\n")
+          with open("/tmp/oracle-verdict.txt", "w") as f:
+              f.write(verdict + "\n")
+          print("oracle verdict:", verdict)
+          __ORACLE__
+
+      - name: Extract verdict
+        id: verdict
+        run: |
+          v=$(cat /tmp/oracle-verdict.txt)
+          echo "verdict=$v" >> "$GITHUB_OUTPUT"
+          echo "FACTORY-ORACLE: $v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Act on verdict
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          v=$(cat /tmp/oracle-verdict.txt)
+          if [ "$v" = "RED" ]; then
+            # Fixed signal label the gate relies on; the bypass label itself is
+            # configurable in oracles.yml and is never the gate's signal.
+            gh label create oracle-failed --color D93F0B 2>/dev/null || true
+            gh pr edit "$PR" --add-label oracle-failed
+          else
+            gh pr edit "$PR" --remove-label oracle-failed 2>/dev/null || true
+          fi
+
+          # Comment only when there is something to say: a failure with the
+          # exact triggers, or a bypass audit trail.
+          if [ -s /tmp/oracle.md ] && grep -q "protected change" /tmp/oracle.md; then
+            {
+              echo "## 🏭 Oracle"
+              echo
+              echo "<!-- factory-review:oracle -->"
+              echo
+              cat /tmp/oracle.md
+            } > comment.md
+            gh pr comment "$PR" --body-file comment.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdict-oracle
+          path: /tmp/oracle-verdict.txt
+
+      - name: RED fails the check
+        if: steps.verdict.outputs.verdict == 'RED'
+        run: exit 1

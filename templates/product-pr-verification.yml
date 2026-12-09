@@ -2,6 +2,7 @@ name: Factory verification
 
 on:
   pull_request:
+    types: [opened, synchronize, labeled]
 
 permissions:
   contents: read
@@ -9,6 +10,9 @@ permissions:
 
 jobs:
   verify:
+    # Re-run when a human adds the oracle bypass label so a bypassed PR can
+    # proceed. If you change bypass_label in oracles.yml, change it here too.
+    if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
     uses: primalivet/swf_actions/.github/workflows/verification.yml@main
     with:
       pr_number: ${{ github.event.pull_request.number }}

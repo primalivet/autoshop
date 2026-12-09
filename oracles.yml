@@ -1,0 +1,10 @@
+oracles:
+  codeowners:
+    enabled: true
+    bypass_label: oracle-bypass
+  protected_paths:
+    enabled: true
+    paths:
+      - ".github/workflows/**"
+      - "oracles.yml"
+    bypass_label: oracle-bypass
