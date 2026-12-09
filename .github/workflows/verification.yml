@@ -46,7 +46,7 @@ on:
         type: boolean
         default: false
       oracle_config:
-        description: "Oracle config as YAML, same schema as oracles.yml. Empty = factory defaults."
+        description: "Oracle config as YAML, required when run_oracle is true. Copy the example from templates/product-pr-verification.yml."
         required: false
         type: string
         default: ''

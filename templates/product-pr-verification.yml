@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     # Re-run when a human adds the oracle bypass label so a bypassed PR can
-    # proceed. If you change bypass_label in oracles.yml, change it here too.
+    # proceed. If you change bypass_label in oracle_config, change it here too.
     if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
     uses: primalivet/swf_actions/.github/workflows/verification.yml@main
     with:
@@ -20,8 +20,11 @@ jobs:
       # model_map: '{"docs":"other-model"}'
       # run_docs: false               # toggles per reviewer
       run_oracle: false
-      # oracle_config: |              # omit for factory defaults
+      # oracle_config: |              # required when run_oracle is true
       #   oracles:
+      #     codeowners:
+      #       enabled: true
+      #       bypass_label: oracle-bypass
       #     protected_paths:
       #       enabled: true
       #       paths:

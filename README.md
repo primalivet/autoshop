@@ -35,7 +35,7 @@ The `automerge-risk` reviewer reads three inputs: the mechanical verdicts (passe
 
 Model reviewers judge; oracles decide on facts. An oracle is a scripted check driven by config, with no model in the loop, so its result is fully reproducible.
 
-The oracle is opt-in. The consuming repo sets `run_oracle: true` in its verification workflow, alongside the reviewer toggles. Its config is the `oracle_config` input, written in the same schema as the factory's `oracles.yml`. Leaving `oracle_config` empty applies the factory defaults.
+The oracle is opt-in. The consuming repo sets `run_oracle: true` in its verification workflow, alongside the reviewer toggles. Its config is the `oracle_config` input, and the commented example in [`templates/product-pr-verification.yml`](templates/product-pr-verification.yml) is the starting point. An oracle that runs without a config fails with an error rather than passing silently.
 
 ```yaml
 oracles:
@@ -46,7 +46,6 @@ oracles:
     enabled: true
     paths:
       - ".github/workflows/**"
-      - "oracles.yml"
     bypass_label: oracle-bypass
 ```
 
@@ -77,7 +76,7 @@ The gate must not be a required check itself. It waits on required checks and wo
    - `FACTORY_TOKEN` — a token with `repo` and `workflow` scopes
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `product-pr-verification.yml`, set the `model` input. Use `model_map` to give a single reviewer a different model, and the `run_*` inputs to turn reviewers on or off.
-4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` for protections other than the factory defaults.
+4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
 5. To enable auto-merge, allow auto-merge in the repo settings, make `Verification automerge risk / risk` a required check in branch protection, and enable auto-merge on the pull request. Make the `Verification / oracle` check required too if an oracle failure should hold the merge.
 
 ## How the agent placeholders get replaced
@@ -91,7 +90,6 @@ Each workflow that needs a model contains a step marked `placeholder`. The step 
 - `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
 - `.github/workflows/internal/` — partials called by the public workflows: `triage.yml`, `plan.yml`, `build.yml`, `reviewer.yml`, `automerge_risk.yml`, `oracle.yml`.
 - `.github/workflows/internal/reviewers/<name>/instructions.md` — one prompt per reviewer.
-- `oracles.yml` — factory-default oracle config, used when a caller passes no `oracle_config` input.
-- `templates/` — the three files to copy into a consuming repo.
+- `templates/` — the three files to copy into a consuming repo, including the oracle config example.
 
 Adding a reviewer takes two steps: create `internal/reviewers/<name>/instructions.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.

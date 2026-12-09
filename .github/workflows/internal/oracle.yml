@@ -7,7 +7,7 @@ on:
         required: true
         type: number
       oracle_config:
-        description: "Oracle config as YAML. Empty = factory defaults from oracles.yml."
+        description: "Oracle config as YAML, required when the oracle runs."
         required: false
         type: string
         default: ''
@@ -18,9 +18,6 @@ on:
 permissions:
   contents: read
   pull-requests: write
-
-env:
-  FACTORY_REPO: primalivet/swf_actions
 
 jobs:
   oracle:
@@ -36,18 +33,16 @@ jobs:
 
       - name: Read oracle config
         env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           ORACLE_CONFIG: ${{ inputs.oracle_config }}
         run: |
-          # The config comes from the caller's oracle_config input; when the
-          # caller passes nothing, the factory defaults in oracles.yml apply.
-          if [ -n "$ORACLE_CONFIG" ]; then
-            printf '%s\n' "$ORACLE_CONFIG" > oracles.yml
-            echo "config source: consumer workflow input" >> "$GITHUB_STEP_SUMMARY"
-          else
-            gh api "repos/$FACTORY_REPO/contents/oracles.yml" --jq .content | base64 -d > oracles.yml
-            echo "config source: factory defaults" >> "$GITHUB_STEP_SUMMARY"
+          # The config is passed inline by the caller; see the example in
+          # templates/product-pr-verification.yml.
+          if [ -z "$ORACLE_CONFIG" ]; then
+            echo "::error::run_oracle is enabled but oracle_config is empty. Copy the oracle_config example from templates/product-pr-verification.yml into your verification workflow."
+            exit 1
           fi
+          printf '%s\n' "$ORACLE_CONFIG" > /tmp/oracle-config.yml
+          echo "config source: consumer workflow input" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ensure PyYAML
         run: python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
@@ -72,7 +67,7 @@ jobs:
           changed = [l.strip() for l in open("/tmp/changed-files.txt") if l.strip()]
           labels = set(l.strip() for l in open("/tmp/pr-labels.txt") if l.strip())
 
-          with open(os.path.join(REPO, "oracles.yml")) as f:
+          with open("/tmp/oracle-config.yml") as f:
               oracles = (yaml.safe_load(f) or {}).get("oracles", {})
 
           def codeowners_match(path, pattern):
@@ -177,7 +172,7 @@ jobs:
           v=$(cat /tmp/oracle-verdict.txt)
           if [ "$v" = "RED" ]; then
             # Fixed signal label the gate relies on; the bypass label itself is
-            # configurable in oracles.yml and is never the gate's signal.
+            # configurable in oracle_config and is never the gate's signal.
             gh label create oracle-failed --color D93F0B 2>/dev/null || true
             gh pr edit "$PR" --add-label oracle-failed
           else
