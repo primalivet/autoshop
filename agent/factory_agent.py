@@ -163,7 +163,7 @@ def do_risk_analysis():
 
 def do_build():
     fail("The default agent cannot implement code. Provide agent_command "
-         "(e.g. agent_command_build) to run your build agent.")
+         "to run your build agent.")
 
 
 HANDLERS = {

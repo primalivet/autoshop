@@ -24,18 +24,6 @@ on:
         required: false
         type: string
         default: ''
-      agent_command_triage:
-        required: false
-        type: string
-        default: ''
-      agent_command_plan:
-        required: false
-        type: string
-        default: ''
-      agent_command_build:
-        required: false
-        type: string
-        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
@@ -59,7 +47,7 @@ jobs:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
-      command: ${{ inputs.agent_command_triage || inputs.agent_command }}
+      command: ${{ inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
@@ -71,7 +59,7 @@ jobs:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
-      command: ${{ inputs.agent_command_plan || inputs.agent_command }}
+      command: ${{ inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
@@ -83,7 +71,7 @@ jobs:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
-      command: ${{ inputs.agent_command_build || inputs.agent_command }}
+      command: ${{ inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
