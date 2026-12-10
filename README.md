@@ -119,7 +119,7 @@ Per-assignment overrides (a different command for `review` only, for example) ar
 - `.github/workflows/orchestrate.yml` — public. Routes a label move to the right stage.
 - `.github/workflows/verification.yml` — public. Parallel reviewers, the oracle, and the aggregated verdict.
 - `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
-- `.github/workflows/internal/` — partials called by the public workflows: `triage.yml`, `plan.yml`, `build.yml`, `reviewer.yml`, `automerge_risk.yml`, `oracle.yml`.
+- `.github/workflows/{triage,plan,build,reviewer,automerge_risk,oracle}.yml` — partials called by the public workflows. GitHub requires reusable workflows to sit directly in `.github/workflows/`, so they live at the top level and are callable only via `workflow_call`.
 - `.github/actions/agent/` — the agent seam: context prep, command execution, env contract.
 - `.github/actions/agent/` — the agent seam: `action.yml` (context prep and command execution), `harness.py` (the default agent), and `prompts/` (one flat prompt file per assignment and reviewer lens, prefixed by intended use: `issue_triage.md`, `review_security.md`, ...).
 - `templates/` — the three workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
