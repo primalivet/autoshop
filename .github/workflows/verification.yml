@@ -111,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.reviewers) }}
-    uses: ./.github/workflows/reviewer.yml
+    uses: ./.github/workflows/verification_reviewer.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       reviewer: ${{ matrix.name }}
@@ -130,7 +130,7 @@ jobs:
   automerge_risk:
     needs: review
     if: always() && inputs.run_automerge_risk
-    uses: ./.github/workflows/automerge_risk.yml
+    uses: ./.github/workflows/verification_automerge_risk.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       model: ${{ inputs.model }}
@@ -146,7 +146,7 @@ jobs:
   # its artifact feeds the aggregate verdict and the automerge_risk reviewer.
   oracle:
     if: inputs.run_oracle
-    uses: ./.github/workflows/oracle.yml
+    uses: ./.github/workflows/verification_oracle.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       oracle_config: ${{ inputs.oracle_config }}
