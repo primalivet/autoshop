@@ -37,6 +37,7 @@ jobs:
         id: issue
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           PR: ${{ inputs.pr_number }}
         run: |
           n=$(gh pr view "$PR" --json body --jq '.body | capture("#(?<n>[0-9]+)").n' || true)
@@ -50,6 +51,7 @@ jobs:
         id: checks
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           PR: ${{ inputs.pr_number }}
         run: |
           # --required so the gate does not wait on itself; the gate workflow
@@ -67,6 +69,7 @@ jobs:
         if: steps.checks.outputs.red == 'false'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           ISSUE: ${{ steps.issue.outputs.number }}
           PR: ${{ inputs.pr_number }}
         run: |
@@ -79,6 +82,7 @@ jobs:
         if: steps.checks.outputs.red == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           ISSUE: ${{ steps.issue.outputs.number }}
           PR: ${{ inputs.pr_number }}
         run: |
