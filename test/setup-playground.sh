@@ -16,7 +16,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="${1:-primalivet/autoshop_playground}"
 LABELS=(new triaged planned building done blocked oracle-bypass)
-REQUIRED_CHECKS=('["ci","verify / oracle / oracle", "verify / automerge_risk / risk"]')
+# Every check the bench produces, except the gate: the gate waits on
+# required checks and would wait on itself if required.
+REQUIRED_CHECKS=('["ci","verify / matrix","verify / oracle / oracle","verify / review (security) / review","verify / review (adversarial) / review","verify / review (code) / review","verify / review (comments) / review","verify / review (docs) / review","verify / automerge_risk / risk","verify / verdict"]')
 
 echo "==> seeding $REPO"
 gh repo view "$REPO" --json name >/dev/null || { echo "repo $REPO not found"; exit 1; }
