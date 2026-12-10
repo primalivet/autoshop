@@ -2,7 +2,7 @@
 # Runs end-to-end scenarios against the autoshop playground. Each scenario
 # creates real issues/PRs and polls for the factory's observable outcomes.
 #
-# usage: test/run-scenario.sh <flow|green|red|oracle|bypass>
+# usage: test/run_scenario.sh <flow|green|red|oracle|bypass>
 set -euo pipefail
 
 REPO="${AUTOSHOP_PLAYGROUND:-primalivet/autoshop_playground}"
@@ -12,7 +12,7 @@ STAMP=$(date +%s)
 die() { echo "error: $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
-usage: run-scenario.sh <scenario>
+usage: run_scenario.sh <scenario>
   flow     issue chain: new -> triaged -> planned -> building + opened PR
   green    linked PR with green CI -> issue done
   red      linked PR with failing CI -> 2 retries -> blocked

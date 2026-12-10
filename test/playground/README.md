@@ -8,4 +8,4 @@ Scenario markers:
 - issue title `[stub-red]` — the build agent adds a `FAIL` file, which turns the `ci` check red on purpose
 - PR title `[stub-red]` — reviews return RED
 
-See `test/run-scenario.sh` in the autoshop repo for the scenario driver.
+See `test/run_scenario.sh` in the autoshop repo for the scenario driver.

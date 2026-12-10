@@ -114,7 +114,7 @@ agent_command: '["python3", ".github/factory/agent.py"]'
 
 Per-assignment overrides (a different command for `review` only, for example) are a planned addition; today one command serves every assignment, and the script dispatches on `ASSIGNMENT`.
 
-[`templates/agent-skeleton.py`](templates/agent-skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the factory token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
+[`templates/agent_skeleton.py`](templates/agent_skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the factory token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
 
 ## File layout
 
@@ -123,6 +123,6 @@ Per-assignment overrides (a different command for `review` only, for example) ar
 - `.github/workflows/{triage,plan,build,reviewer,automerge_risk,oracle}.yml` — partials called by the public workflows. GitHub requires reusable workflows to sit directly in `.github/workflows/`, so they live at the top level and are callable only via `workflow_call`.
 - `.github/actions/agent/` — the agent seam: context prep, command execution, env contract.
 - `.github/actions/agent/` — the agent seam: `action.yml` (context prep and command execution), `harness.py` (the default agent), and `prompts/` (one flat prompt file per assignment and reviewer lens, prefixed by intended use: `issue_triage.md`, `review_security.md`, ...).
-- `templates/` — the two workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
+- `templates/` — the two workflow files to copy into a consuming repo, plus `agent_skeleton.py` for writing your own agent.
 
 Adding a reviewer takes two steps: create `.github/actions/agent/prompts/review_<name>.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.
