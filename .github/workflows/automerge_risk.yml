@@ -57,6 +57,7 @@ jobs:
       - name: Collect reviewer verdicts and reviews
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           PR: ${{ inputs.pr_number }}
         run: |
           {
