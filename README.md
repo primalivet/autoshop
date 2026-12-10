@@ -25,11 +25,11 @@ The consuming repo runs `verification` as one more pull request check, next to i
 - `code` — correctness, fit, and test coverage
 - `comments` — comments that are wrong or restate the code
 - `docs` — documentation that contradicts the change
-- `automerge-risk` — an aggregator that runs last
+- `automerge_risk` — an aggregator that runs last
 
 Every reviewer ends its review with a verdict on the last line: `FACTORY-VERDICT: GREEN` or `FACTORY-VERDICT: RED`. A missing or malformed verdict counts as RED, so a chatty model cannot fake a pass.
 
-The `automerge-risk` reviewer reads three inputs: the mechanical verdicts (passed between jobs as artifacts, oracle included), each reviewer's latest comment (the pull request itself is the message bus), and the diff. Its policy is strict: any RED verdict means RED, and uncertainty means RED. Its own check is the one you make required for auto-merge.
+The `automerge_risk` reviewer reads three inputs: the mechanical verdicts (passed between jobs as artifacts, oracle included), each reviewer's latest comment (the pull request itself is the message bus), and the diff. Its policy is strict: any RED verdict means RED, and uncertainty means RED. Its own check is the one you make required for auto-merge.
 
 ## Oracles
 

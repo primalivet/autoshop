@@ -83,8 +83,7 @@ def assignment_prompt(assignment):
 
 def reviewer_prompt():
     """Reviewer prompts are flat files named review_<lens>.md."""
-    name = REVIEWER.replace("-", "_")
-    path = os.path.join(HOME, "prompts", f"review_{name}.md")
+    path = os.path.join(HOME, "prompts", f"review_{REVIEWER}.md")
     if not os.path.exists(path):
         fail(f"missing reviewer instructions: {path}")
     return read(path)
