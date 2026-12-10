@@ -93,7 +93,7 @@ jobs:
           DOCS: ${{ inputs.run_docs }}
         run: |
           list='[]'
-          add() { if [ "$2" = "true" ]; then list=$(jq --arg n "$1" '. + [{name:$n}]' <<<"$list"); fi; }
+          add() { if [ "$2" = "true" ]; then list=$(jq -c --arg n "$1" '. + [{name:$n}]' <<<"$list"); fi; }
           add security "$SECURITY"
           add adversarial "$ADVERSARIAL"
           add code "$CODE"
