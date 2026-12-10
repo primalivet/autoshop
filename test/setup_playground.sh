@@ -34,6 +34,12 @@ else
   git -C "$workdir/repo" symbolic-ref HEAD refs/heads/main
 fi
 
+# The seed owns .github/workflows entirely: wipe it so workflows removed
+# from the sources (or renamed) disappear from the bench instead of
+# lingering from earlier seeds.
+rm -rf "$workdir/repo/.github/workflows"
+cp -r test/playground/. "$workdir/repo"/
+
 # Consumer workflows are generated from the templates, adjusted the way a
 # user would adjust them: point them at the stub agent, turn the oracle on
 # with the template's example config. Anchored edits + assertions, so
@@ -77,7 +83,6 @@ if command -v ruby >/dev/null 2>&1; then
     || { echo "!! generated workflow YAML does not parse"; exit 1; }
 fi
 
-cp -r test/playground/. "$workdir/repo"/
 git -C "$workdir/repo" add -A
 git -C "$workdir/repo" -c user.name=autoshop-setup -c user.email=setup@autoshop.local \
   commit -q -m "Seed playground: factory workflows, stub agent, CI toggle" || echo "nothing to commit"
