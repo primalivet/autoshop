@@ -79,7 +79,7 @@ The gate must not be a required check itself. It waits on required checks and wo
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `factory_verification.yml` and `factory_build.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
-5. To enable auto-merge, allow auto-merge in the repo settings and make `Verification automerge risk / risk` a required check in branch protection. The build agent then enables auto-merge on every PR it opens; if auto-merge is not allowed in the repo, that step fails harmlessly and nothing changes. With the verdict required, the PR merges only when all reviewers are green. Make the `Verification / oracle` check required too if an oracle failure should hold the merge.
+5. To enable auto-merge, allow auto-merge in the repo settings and make the `verify / automerge_risk / risk` check required in branch protection. The build agent then enables auto-merge on every PR it opens; if auto-merge is not allowed in the repo, that step fails harmlessly and nothing changes. With the verdict required, the PR merges only when all reviewers are green. Make the `verify / oracle / oracle` check required too if an oracle failure should hold the merge.
 
 ## Agents
 
