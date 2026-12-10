@@ -78,6 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       reviewers: ${{ steps.build.outputs.reviewers }}
+      count: ${{ steps.build.outputs.count }}
     steps:
       - id: build
         env:
@@ -95,15 +96,16 @@ jobs:
           add comments "$COMMENTS"
           add docs "$DOCS"
           echo "reviewers=$list" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq 'length' <<<"$list")" >> "$GITHUB_OUTPUT"
 
   review:
     needs: matrix
-    if: length(fromJSON(needs.matrix.outputs.reviewers)) > 0
+    if: needs.matrix.outputs.count != '0'
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.reviewers) }}
-    uses: ./.github/workflows/internal/reviewer.yml
+    uses: ./.github/workflows/reviewer.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       reviewer: ${{ matrix.name }}
@@ -120,7 +122,7 @@ jobs:
   automerge_risk:
     needs: review
     if: always() && inputs.run_automerge_risk
-    uses: ./.github/workflows/internal/automerge_risk.yml
+    uses: ./.github/workflows/automerge_risk.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       model: ${{ inputs.model }}
@@ -134,7 +136,7 @@ jobs:
   # its artifact feeds the aggregate verdict and the automerge_risk reviewer.
   oracle:
     if: inputs.run_oracle
-    uses: ./.github/workflows/internal/oracle.yml
+    uses: ./.github/workflows/oracle.yml
     with:
       pr_number: ${{ inputs.pr_number }}
       oracle_config: ${{ inputs.oracle_config }}

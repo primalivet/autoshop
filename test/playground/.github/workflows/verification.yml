@@ -9,7 +9,19 @@ permissions:
   pull-requests: write
 
 jobs:
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      token: ${{ steps.app.outputs.token }}
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
   verify:
+    needs: token
     if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
     uses: primalivet/autoshop/.github/workflows/verification.yml@main
     with:
@@ -27,5 +39,5 @@ jobs:
               - ".github/workflows/**"
             bypass_label: oracle-bypass
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      FACTORY_TOKEN: ${{ needs.token.outputs.token }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

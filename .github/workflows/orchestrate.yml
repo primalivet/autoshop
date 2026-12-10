@@ -42,7 +42,7 @@ concurrency:
 jobs:
   triage:
     if: inputs.stage == 'new'
-    uses: ./.github/workflows/internal/triage.yml
+    uses: ./.github/workflows/triage.yml
     with:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}
@@ -54,7 +54,7 @@ jobs:
 
   plan:
     if: inputs.stage == 'triaged'
-    uses: ./.github/workflows/internal/plan.yml
+    uses: ./.github/workflows/plan.yml
     with:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}
@@ -66,7 +66,7 @@ jobs:
 
   build:
     if: inputs.stage == 'planned' || inputs.stage == 'building'
-    uses: ./.github/workflows/internal/build.yml
+    uses: ./.github/workflows/build.yml
     with:
       issue_number: ${{ inputs.issue_number }}
       model: ${{ inputs.model }}

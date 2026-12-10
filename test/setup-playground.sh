@@ -4,9 +4,13 @@
 #
 # usage: test/setup-playground.sh [owner/repo]
 # env:
-#   FACTORY_TOKEN   optional; when set, stored as the playground's
-#                   FACTORY_TOKEN secret (needed for the label chain to run)
-#   MODEL_API_KEY   optional; stored when set (stub agents do not need it)
+#   FACTORY_APP_ID            optional; when set with FACTORY_APP_PRIVATE_KEY,
+#                             both stored as playground secrets. The workflows
+#                             mint a GitHub App installation token from them,
+#                             so factory activity is attributed to the app's
+#                             bot identity, not a personal account.
+#   FACTORY_APP_PRIVATE_KEY   path to the app's .pem private key file
+#   MODEL_API_KEY             optional; stored when set (stub agents do not need it)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -19,7 +23,7 @@ gh repo view "$REPO" --json name >/dev/null || { echo "repo $REPO not found"; ex
 
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
-git clone -q "https://github.com/${REPO}.git" "$workdir/repo" 2>/dev/null
+git clone -q "git@github.com:${REPO}.git" "$workdir/repo"
 
 if [ -n "$(git -C "$workdir/repo" log --oneline 2>/dev/null | head -1)" ]; then
   echo "==> repo has commits; reseeding content"
@@ -40,12 +44,15 @@ for label in "${LABELS[@]}"; do
 done
 echo "==> labels ready"
 
-if [ -n "${FACTORY_TOKEN:-}" ]; then
-  gh secret set FACTORY_TOKEN --repo "$REPO" --body "$FACTORY_TOKEN"
-  echo "==> FACTORY_TOKEN secret set"
+if [ -n "${FACTORY_APP_ID:-}" ] && [ -n "${FACTORY_APP_PRIVATE_KEY:-}" ]; then
+  gh secret set FACTORY_APP_ID --repo "$REPO" --body "$FACTORY_APP_ID"
+  gh secret set FACTORY_APP_PRIVATE_KEY --repo "$REPO" < "$FACTORY_APP_PRIVATE_KEY"
+  echo "==> FACTORY_APP_ID / FACTORY_APP_PRIVATE_KEY secrets set"
 else
-  echo "!! FACTORY_TOKEN not set — the label chain will not run until you add it:"
-  echo "!!   gh secret set FACTORY_TOKEN --repo $REPO"
+  echo "!! FACTORY_APP_ID / FACTORY_APP_PRIVATE_KEY not set — the label chain will not run."
+  echo "!! Set them with:"
+  echo "!!   gh secret set FACTORY_APP_ID --repo $REPO --body <app id>"
+  echo "!!   gh secret set FACTORY_APP_PRIVATE_KEY --repo $REPO < <path to .pem>"
 fi
 if [ -n "${MODEL_API_KEY:-}" ]; then
   gh secret set MODEL_API_KEY --repo "$REPO" --body "$MODEL_API_KEY"
