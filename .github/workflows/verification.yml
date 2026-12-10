@@ -49,14 +49,6 @@ on:
         required: false
         type: string
         default: ''
-      agent_command_review:
-        required: false
-        type: string
-        default: ''
-      agent_command_risk_analysis:
-        required: false
-        type: string
-        default: ''
       run_oracle:
         description: "Run the deterministic oracle check (config-driven, no model)"
         required: false
@@ -117,7 +109,7 @@ jobs:
       reviewer: ${{ matrix.name }}
       model: ${{ fromJSON(inputs.model_map)[matrix.name] || inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
-      command: ${{ inputs.agent_command_review || inputs.agent_command }}
+      command: ${{ inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
@@ -133,7 +125,7 @@ jobs:
       pr_number: ${{ inputs.pr_number }}
       model: ${{ inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
-      command: ${{ inputs.agent_command_risk_analysis || inputs.agent_command }}
+      command: ${{ inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

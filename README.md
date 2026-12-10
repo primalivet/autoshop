@@ -108,8 +108,9 @@ Override by passing a command as a JSON array, executed directly with no shell:
 
 ```yaml
 agent_command: '["python3", ".github/factory/agent.py"]'
-agent_command_review: '["uv", "run", "./tools/review_bot", "--strict"]'   # per-assignment override
 ```
+
+Per-assignment overrides (a different command for `review` only, for example) are a planned addition; today one command serves every assignment, and the script dispatches on `ASSIGNMENT`.
 
 [`templates/agent-skeleton.py`](templates/agent-skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the factory token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
 
