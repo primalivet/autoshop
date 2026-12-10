@@ -79,6 +79,17 @@ jobs:
           fi
           echo "pr_number=$n" >> "$GITHUB_OUTPUT"
 
+      # If the consumer repo allows auto-merge, the PR merges on its own once
+      # the consumer's required checks pass. If it does not, this fails and
+      # the || true keeps the build green — branch protection stays in charge.
+      - name: Enable auto-merge
+        if: steps.pr.outputs.pr_number
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.pr_number }}
+        run: gh pr merge --auto --merge "$PR" || true
+
       # The issue intentionally stays on 'building': factory_gate flips it to
       # done/blocked based on the PR's checks.
       - name: Report PR
