@@ -76,4 +76,7 @@ else
   echo "!! could not set branch protection (needs admin). Set these required"
   echo "!! status checks manually: ci / ci, Verification oracle / oracle"
 fi
+
+echo "==> enabling auto-merge"
+gh repo edit "$REPO" --enable-auto-merge
 echo "==> done. run scenarios with: test/run-scenario.sh <flow|green|red|oracle|bypass>"
