@@ -24,6 +24,10 @@ on:
         required: true
       MODEL_API_KEY:
         required: false
+      FACTORY_APP_ID:
+        required: false
+      FACTORY_APP_PRIVATE_KEY:
+        required: false
 
 permissions:
   issues: write
@@ -34,6 +38,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - id: app-token
+        if: env.FACTORY_APP_ID != ''
+        env:
+          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ env.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
       - id: agent
         uses: primalivet/autoshop/.github/actions/agent@main
         with:
@@ -43,12 +56,12 @@ jobs:
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
           command: ${{ inputs.command }}
         env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
       - name: Post report and move label
         env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
           ISSUE: ${{ inputs.issue_number }}
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |

@@ -34,3 +34,5 @@ jobs:
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

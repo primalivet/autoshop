@@ -64,6 +64,10 @@ on:
         required: true
       MODEL_API_KEY:
         required: true
+      FACTORY_APP_ID:
+        required: false
+      FACTORY_APP_PRIVATE_KEY:
+        required: false
     outputs:
       verdict:
         description: "GREEN or RED across all enabled reviewers"
@@ -115,6 +119,8 @@ jobs:
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   # Aggregator: runs after all other reviewers, reads their verdicts (artifacts)
   # and their review comments on the PR. GREEN lets GitHub auto-merge proceed
@@ -131,6 +137,8 @@ jobs:
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   # Deterministic config-driven guard (no model). Runs beside the reviewers;
   # its artifact feeds the aggregate verdict and the automerge_risk reviewer.
@@ -142,6 +150,8 @@ jobs:
       oracle_config: ${{ inputs.oracle_config }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   verdict:
     needs: [review, automerge_risk, oracle]
