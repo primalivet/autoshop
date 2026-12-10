@@ -16,5 +16,9 @@ jobs:
     with:
       issue_number: ${{ github.event.issue.number }}
       stage: ${{ github.event.label.name }}
+      model: ''                       # set the model the default agent uses
+      # agent_command: '["python3", ".github/factory/agent.py"]'
+      # agent_command_build: '["npx", "my-coding-agent"]'
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

@@ -6,9 +6,24 @@ on:
       issue_number:
         required: true
         type: number
+      model:
+        required: false
+        type: string
+        default: ''
+      model_api_base:
+        required: false
+        type: string
+        default: ''
+      command:
+        description: 'Agent command as a JSON array. Empty = factory default agent (which cannot build).'
+        required: false
+        type: string
+        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
+      MODEL_API_KEY:
+        required: false
 
 permissions:
   issues: write
@@ -26,32 +41,36 @@ jobs:
           ISSUE: ${{ inputs.issue_number }}
         run: gh issue edit "$ISSUE" --remove-label planned --add-label building || true
 
-      - name: Run build agent
-        id: agent
+      - id: agent
+        uses: primalivet/swf_actions/.github/actions/agent@main
+        with:
+          assignment: build
+          issue_number: ${{ inputs.issue_number }}
+          model: ${{ inputs.model }}
+          model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
+          command: ${{ inputs.command }}
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          ISSUE: ${{ inputs.issue_number }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+
+      - name: Resolve PR number
+        id: pr
+        env:
+          STDOUT_LOG: ${{ steps.agent.outputs.stdout_path }}
         run: |
-          gh issue view "$ISSUE" --json title,body,comments > /tmp/issue.json
-          # TODO: replace with your build agent invocation.
-          # Contract:
-          #   input:  /tmp/issue.json — intent, plan and review feedback are in
-          #           the issue/PR comments; the agent should address the latest
-          #           gate feedback on retries
-          #   work:   implement on a branch; if a PR for this issue already
-          #           exists, push to its branch instead of opening a new PR
-          #   output: PR number echoed to $GITHUB_OUTPUT as pr_number
-          #           the PR body must contain "Closes #<issue number>" so the
-          #           gate can find the issue
-          echo "placeholder: run build agent"
-          # echo "pr_number=0" >> "$GITHUB_OUTPUT"
+          n=$(grep -oE 'pr_number=[0-9]+' "$STDOUT_LOG" | tail -n 1 | cut -d= -f2)
+          if [ -z "$n" ]; then
+            echo "::error::build agent did not print a final 'pr_number=<n>' line"
+            exit 1
+          fi
+          echo "pr_number=$n" >> "$GITHUB_OUTPUT"
 
       # The issue intentionally stays on 'building': factory_gate flips it to
       # done/blocked based on the PR's checks.
       - name: Report PR
-        if: steps.agent.outputs.pr_number
+        if: steps.pr.outputs.pr_number
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           ISSUE: ${{ inputs.issue_number }}
-          PR: ${{ steps.agent.outputs.pr_number }}
+          PR: ${{ steps.pr.outputs.pr_number }}
         run: gh issue comment "$ISSUE" --body "🏭 build agent opened PR #$PR — waiting on checks"

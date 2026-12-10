@@ -4,16 +4,43 @@ on:
   workflow_call:
     inputs:
       issue_number:
-        description: "Issue whose label moved"
+        description: 'Issue whose label moved'
         required: true
         type: number
       stage:
-        description: "Label that triggered this run: new | triaged | planned | building"
+        description: 'Label that triggered this run: new | triaged | planned | building'
         required: true
         type: string
+      model:
+        required: false
+        type: string
+        default: ''
+      model_api_base:
+        required: false
+        type: string
+        default: ''
+      agent_command:
+        description: 'Agent command (JSON array) for all assignments'
+        required: false
+        type: string
+        default: ''
+      agent_command_triage:
+        required: false
+        type: string
+        default: ''
+      agent_command_plan:
+        required: false
+        type: string
+        default: ''
+      agent_command_build:
+        required: false
+        type: string
+        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
+      MODEL_API_KEY:
+        required: false
 
 permissions:
   issues: write
@@ -30,21 +57,33 @@ jobs:
     uses: ./.github/workflows/internal/triage.yml
     with:
       issue_number: ${{ inputs.issue_number }}
+      model: ${{ inputs.model }}
+      model_api_base: ${{ inputs.model_api_base }}
+      command: ${{ inputs.agent_command_triage || inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
   plan:
     if: inputs.stage == 'triaged'
     uses: ./.github/workflows/internal/plan.yml
     with:
       issue_number: ${{ inputs.issue_number }}
+      model: ${{ inputs.model }}
+      model_api_base: ${{ inputs.model_api_base }}
+      command: ${{ inputs.agent_command_plan || inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
   build:
     if: inputs.stage == 'planned' || inputs.stage == 'building'
     uses: ./.github/workflows/internal/build.yml
     with:
       issue_number: ${{ inputs.issue_number }}
+      model: ${{ inputs.model }}
+      model_api_base: ${{ inputs.model_api_base }}
+      command: ${{ inputs.agent_command_build || inputs.agent_command }}
     secrets:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

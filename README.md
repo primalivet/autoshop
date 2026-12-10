@@ -75,13 +75,43 @@ The gate must not be a required check itself. It waits on required checks and wo
 2. Set two repository secrets:
    - `FACTORY_TOKEN` — a token with `repo` and `workflow` scopes
    - `MODEL_API_KEY` — a key for the model backend your agents use
-3. In `product-pr-verification.yml`, set the `model` input. Use `model_map` to give a single reviewer a different model, and the `run_*` inputs to turn reviewers on or off.
+3. In `product-pr-verification.yml` and `product-issue-trigger.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
 5. To enable auto-merge, allow auto-merge in the repo settings, make `Verification automerge risk / risk` a required check in branch protection, and enable auto-merge on the pull request. Make the `Verification / oracle` check required too if an oracle failure should hold the merge.
 
-## How the agent placeholders get replaced
+## Agents
 
-Each workflow that needs a model contains a step marked `placeholder`. The step body documents its contract: which files it reads, which model variable it gets, and which file it must write. Replace the placeholder with your agent invocation. The surrounding machinery (label moves, verdict parsing, comment formatting, retry counting, aggregation, oracles) is complete.
+Every stage that needs intelligence runs through one seam. The factory prepares the context and runs a command; the command is a program the consumer controls. Workflow facts arrive as environment variables, so the contract is small and does not grow with use cases.
+
+By default the command is the factory's own agent, `agent/factory_agent.py`. It needs `model` (and the `MODEL_API_KEY` secret) set by the consumer, calls an OpenAI-compatible endpoint, and handles every assignment except `build` — an agent that writes code is inherently the consumer's, so the default `build` fails with an error saying so.
+
+| Environment variable | Contents |
+| --- | --- |
+| `ASSIGNMENT` | `triage`, `plan`, `build`, `review`, or `risk_analysis` |
+| `REVIEWER` | the reviewer lens, when the assignment is `review` or `risk_analysis` |
+| `PR_NUMBER` / `ISSUE_NUMBER` | where the event came from |
+| `MODEL` / `MODEL_API_KEY` / `MODEL_API_BASE` | model name, key, and an OpenAI-compatible base URL |
+| `GH_TOKEN` | the factory token, for `gh` calls |
+| `FACTORY_ISSUE_JSON` | path to the issue's title, body, comments, labels |
+| `FACTORY_PR_DIFF` | path to the pull request diff |
+| `FACTORY_CONTEXT` | path to extra context (reviewer verdicts and comments for `risk_analysis`) |
+| `FACTORY_OUTPUT` | path where the agent writes its report |
+
+Output rules, the only ones the machinery depends on:
+
+- `triage` writes a report whose first line is `OUT-OF-SCOPE` when the issue is not viable.
+- `review` and `risk_analysis` write a report whose last line is `FACTORY-VERDICT: GREEN` or `FACTORY-VERDICT: RED`; missing or malformed counts as RED.
+- `build` prints one final stdout line `pr_number=<n>`.
+- A nonzero exit code fails the stage.
+
+Override by passing a command as a JSON array, executed directly with no shell:
+
+```yaml
+agent_command: '["python3", ".github/factory/agent.py"]'
+agent_command_review: '["uv", "run", "./tools/review_bot", "--strict"]'   # per-assignment override
+```
+
+[`templates/agent-skeleton.py`](templates/agent-skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the factory token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
 
 ## File layout
 
@@ -89,7 +119,9 @@ Each workflow that needs a model contains a step marked `placeholder`. The step 
 - `.github/workflows/verification.yml` — public. Parallel reviewers, the oracle, and the aggregated verdict.
 - `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
 - `.github/workflows/internal/` — partials called by the public workflows: `triage.yml`, `plan.yml`, `build.yml`, `reviewer.yml`, `automerge_risk.yml`, `oracle.yml`.
+- `.github/actions/agent/` — the agent seam: context prep, command execution, env contract.
+- `agent/factory_agent.py` — the default agent, with prompt assets in `agent/assignments/`.
 - `.github/workflows/internal/reviewers/<name>/instructions.md` — one prompt per reviewer.
-- `templates/` — the three files to copy into a consuming repo, including the oracle config example.
+- `templates/` — the three workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
 
 Adding a reviewer takes two steps: create `internal/reviewers/<name>/instructions.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.

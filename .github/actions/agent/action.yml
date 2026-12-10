@@ -1,0 +1,130 @@
+name: 'Factory agent'
+description: 'Prepares workflow context and runs the configured agent command (defaults to the factory agent).'
+
+inputs:
+  assignment:
+    description: 'triage | plan | build | review | risk_analysis'
+    required: true
+  reviewer:
+    description: 'Reviewer lens for the review/risk_analysis assignments'
+    required: false
+    default: ''
+  issue_number:
+    required: false
+    default: ''
+  pr_number:
+    required: false
+    default: ''
+  model:
+    required: false
+    default: ''
+  model_api_base:
+    description: 'OpenAI-compatible base URL for the default agent'
+    required: false
+    default: 'https://api.mistral.ai/v1'
+  command:
+    description: 'Agent command as a JSON array. Empty = factory default agent.'
+    required: false
+    default: ''
+  context_file:
+    description: 'Optional extra context file, exposed to the agent as FACTORY_CONTEXT'
+    required: false
+    default: ''
+
+outputs:
+  report_path:
+    description: 'Workspace path of the agent report, when the agent produced one'
+    value: ${{ steps.agent.outputs.report_path }}
+  stdout_path:
+    description: 'Workspace path of the captured agent stdout'
+    value: ${{ steps.agent.outputs.stdout_path }}
+
+runs:
+  using: composite
+  steps:
+    # The agent command always comes from the DEFAULT branch of the consumer
+    # repo, never from a pull request head: a PR must not be able to replace
+    # the code that runs with FACTORY_TOKEN in its environment.
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.repository.default_branch || 'main' }}
+
+    - uses: actions/checkout@v4
+      with:
+        repository: primalivet/swf_actions
+        ref: main
+        path: factory
+        token: ${{ env.GH_TOKEN || github.token }}
+
+    - name: Prepare context
+      shell: bash
+      env:
+        GH_TOKEN: ${{ env.GH_TOKEN }}
+        ISSUE_NUMBER: ${{ inputs.issue_number }}
+        PR_NUMBER: ${{ inputs.pr_number }}
+      run: |
+        if [ -n "$ISSUE_NUMBER" ]; then
+          gh issue view "$ISSUE_NUMBER" --json title,body,comments,labels > /tmp/factory-issue.json
+        fi
+        if [ -n "$PR_NUMBER" ]; then
+          gh pr diff "$PR_NUMBER" > /tmp/factory-pr.diff
+        fi
+
+    - name: Resolve agent command
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+      run: |
+        if [ -z "$COMMAND" ]; then
+          COMMAND='["python3","factory/agent/factory_agent.py"]'
+        fi
+        if ! echo "$COMMAND" | jq -e 'type == "array" and length > 0 and all(type == "string")' > /dev/null; then
+          echo "::error::agent command must be a JSON array of strings, e.g. [\"python3\",\".github/factory/agent.py\"]"
+          exit 1
+        fi
+        echo "AGENT_COMMAND=$COMMAND" >> "$GITHUB_ENV"
+
+    - name: Run agent
+      id: agent
+      shell: bash
+      env:
+        ASSIGNMENT: ${{ inputs.assignment }}
+        REVIEWER: ${{ inputs.reviewer }}
+        MODEL: ${{ inputs.model }}
+        MODEL_API_BASE: ${{ inputs.model_api_base }}
+        ISSUE_NUMBER: ${{ inputs.issue_number }}
+        PR_NUMBER: ${{ inputs.pr_number }}
+        GH_TOKEN: ${{ env.GH_TOKEN }}
+        MODEL_API_KEY: ${{ env.MODEL_API_KEY }}
+        FACTORY_HOME: factory
+        FACTORY_ISSUE_JSON: /tmp/factory-issue.json
+        FACTORY_PR_DIFF: /tmp/factory-pr.diff
+        FACTORY_CONTEXT: ${{ inputs.context_file }}
+        FACTORY_OUTPUT: /tmp/factory-report.md
+      run: |
+        python3 - <<'__RUN__'
+        import json
+        import os
+        import shutil
+        import subprocess
+        import sys
+
+        cmd = json.loads(os.environ["AGENT_COMMAND"])
+        proc = subprocess.run(cmd, env=os.environ, stdout=subprocess.PIPE)
+        sys.stdout.buffer.write(proc.stdout)
+        sys.stdout.flush()
+
+        with open("agent-stdout.log", "wb") as f:
+            f.write(proc.stdout)
+
+        outputs = [f"stdout_path={os.path.abspath('agent-stdout.log')}"]
+        report = os.environ.get("FACTORY_OUTPUT", "")
+        if report and os.path.exists(report):
+            shutil.copy(report, "agent-report.md")
+            outputs.append(f"report_path={os.path.abspath('agent-report.md')}")
+
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write("\n".join(outputs) + "\n")
+
+        sys.exit(proc.returncode)
+        __RUN__

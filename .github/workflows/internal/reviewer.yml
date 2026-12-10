@@ -7,10 +7,19 @@ on:
         required: true
         type: number
       reviewer:
-        description: "Reviewer name; instructions live in .github/workflows/internal/reviewers/<name>/instructions.md"
+        description: 'Reviewer lens; instructions in internal/reviewers/<name>/instructions.md'
         required: true
         type: string
       model:
+        required: false
+        type: string
+        default: ''
+      model_api_base:
+        required: false
+        type: string
+        default: ''
+      command:
+        description: 'Agent command as a JSON array. Empty = factory default agent.'
         required: false
         type: string
         default: ''
@@ -18,10 +27,10 @@ on:
       FACTORY_TOKEN:
         required: true
       MODEL_API_KEY:
-        required: true
+        required: false
     outputs:
       verdict:
-        description: "GREEN or RED"
+        description: 'GREEN or RED'
         value: ${{ jobs.review.outputs.verdict }}
 
 permissions:
@@ -35,37 +44,31 @@ jobs:
     outputs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
-      - uses: actions/checkout@v4
+      - id: agent
+        uses: primalivet/swf_actions/.github/actions/agent@main
         with:
-          ref: refs/pull/${{ inputs.pr_number }}/head
-          fetch-depth: 0
-
-      - name: Run reviewer agent
+          assignment: review
+          reviewer: ${{ inputs.reviewer }}
+          pr_number: ${{ inputs.pr_number }}
+          model: ${{ inputs.model }}
+          model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
+          command: ${{ inputs.command }}
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          PR: ${{ inputs.pr_number }}
-          REVIEWER: ${{ inputs.reviewer }}
-          MODEL: ${{ inputs.model }}
-        run: |
-          git fetch origin main --depth 1 || true
-          gh pr diff "$PR" > /tmp/pr.diff
-          # TODO: replace with your agent invocation.
-          # Contract:
-          #   input:  .github/workflows/internal/reviewers/$REVIEWER/instructions.md
-          #           + /tmp/pr.diff +
-          #           the working tree (PR head)
-          #   model:  $MODEL (empty string = caller default)
-          #   output: review.md — full markdown review whose LAST line is
-          #           exactly "FACTORY-VERDICT: GREEN" or "FACTORY-VERDICT: RED"
-          echo "placeholder: run $REVIEWER agent with model '$MODEL'" > review.md
-          echo "FACTORY-VERDICT: RED" >> review.md
 
       - name: Extract verdict (deterministic)
         id: verdict
+        env:
+          REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
-          v=$(tail -n 1 review.md | grep -oE 'FACTORY-VERDICT: (GREEN|RED)' | awk '{print $2}')
-          if [ -z "$v" ]; then v=RED; fi
+          if [ ! -s "$REPORT" ]; then
+            echo "::error::review agent produced no report"
+            v=RED
+          else
+            v=$(tail -n 1 "$REPORT" | grep -oE 'FACTORY-VERDICT: (GREEN|RED)' | awk '{print $2}')
+            [ -z "$v" ] && v=RED
+          fi
           echo "$v" > verdict.txt
           echo "verdict=$v" >> "$GITHUB_OUTPUT"
           echo "FACTORY-REVIEW ${{ inputs.reviewer }}: $v" >> "$GITHUB_STEP_SUMMARY"
@@ -74,13 +77,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           PR: ${{ inputs.pr_number }}
+          REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
           {
             echo "## 🏭 Factory review — \`${{ inputs.reviewer }}\`"
             echo
             echo "<!-- factory-review:${{ inputs.reviewer }} -->"
             echo
-            cat review.md
+            cat "$REPORT"
           } > comment.md
           gh pr comment "$PR" --body-file comment.md
 
