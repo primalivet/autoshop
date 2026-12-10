@@ -34,6 +34,49 @@ else
   git -C "$workdir/repo" symbolic-ref HEAD refs/heads/main
 fi
 
+# Consumer workflows are generated from the templates, adjusted the way a
+# user would adjust them: point them at the stub agent, turn the oracle on
+# with the template's example config. Anchored edits + assertions, so
+# template drift fails the seed instead of silently changing the bench.
+echo "==> generating factory workflows from templates"
+wfdir="$workdir/repo/.github/workflows"
+mkdir -p "$wfdir"
+
+sed 's|^      # agent_command: |      agent_command: |' \
+  templates/factory_build.yml > "$wfdir/factory_build.yml"
+
+ORACLE_CONFIG='      oracle_config: |
+        oracles:
+          codeowners:
+            enabled: true
+            bypass_label: oracle-bypass
+          protected_paths:
+            enabled: true
+            paths:
+              - ".github/workflows/**"
+            bypass_label: oracle-bypass'
+
+sed -e 's|^      # agent_command: |      agent_command: |' \
+    -e 's|^      run_oracle: false|      run_oracle: true|' \
+    templates/factory_verification.yml \
+  | ORACLE_CONFIG="$ORACLE_CONFIG" awk '
+  /^      # oracle_config:/ { inblock = 1; printf "%s\n", ENVIRON["ORACLE_CONFIG"]; next }
+  inblock && /^      #/ { next }
+  inblock { inblock = 0 }
+  { print }
+' > "$wfdir/factory_verification.yml"
+
+for f in factory_build.yml factory_verification.yml; do
+  grep -q "^      agent_command: " "$wfdir/$f" || { echo "!! template drift: agent_command line not found in templates/$f"; exit 1; }
+done
+grep -q "^      run_oracle: true" "$wfdir/factory_verification.yml" || { echo "!! template drift: run_oracle line not found in templates/factory_verification.yml"; exit 1; }
+grep -q "^      oracle_config: |" "$wfdir/factory_verification.yml" || { echo "!! template drift: oracle_config block not found in templates/factory_verification.yml"; exit 1; }
+if command -v ruby >/dev/null 2>&1; then
+  ruby -ryaml -e 'ARGV.each { |f| YAML.safe_load(File.read(f), aliases: true) or raise f }; puts "==> generated workflows parse"' \
+    "$wfdir/factory_build.yml" "$wfdir/factory_verification.yml" \
+    || { echo "!! generated workflow YAML does not parse"; exit 1; }
+fi
+
 cp -r test/playground/. "$workdir/repo"/
 git -C "$workdir/repo" add -A
 git -C "$workdir/repo" -c user.name=autoshop-setup -c user.email=setup@autoshop.local \
@@ -74,7 +117,7 @@ if gh api -X PUT "repos/$REPO/branches/main/protection" \
   echo "==> protection set"
 else
   echo "!! could not set branch protection (needs admin). Set these required"
-  echo "!! status checks manually: ci / ci, Verification oracle / oracle"
+  echo "!! status checks manually: $REQUIRED_CHECKS"
 fi
 
 echo "==> enabling auto-merge"
