@@ -1,0 +1,19 @@
+name: Factory gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+
+permissions:
+  issues: write
+  pull-requests: write
+  checks: read
+
+jobs:
+  gate:
+    if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
+    uses: primalivet/autoshop/.github/workflows/gate.yml@main
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
