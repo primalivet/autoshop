@@ -83,7 +83,7 @@ The gate must not be a required check itself. It waits on required checks and wo
 
 Every stage that needs intelligence runs through one seam. The factory prepares the context and runs a command; the command is a program the consumer controls. Workflow facts arrive as environment variables, so the contract is small and does not grow with use cases.
 
-By default the command is the factory's own agent, `agent/factory_agent.py`. It needs `model` (and the `MODEL_API_KEY` secret) set by the consumer, calls an OpenAI-compatible endpoint, and handles every assignment except `build` — an agent that writes code is inherently the consumer's, so the default `build` fails with an error saying so.
+By default the command is the factory's own agent, [`harness.py`](.github/actions/agent/harness.py), which lives next to the action. It needs `model` (and the `MODEL_API_KEY` secret) set by the consumer, calls an OpenAI-compatible endpoint, and handles every assignment except `build` — an agent that writes code is inherently the consumer's, so the default `build` fails with an error saying so.
 
 | Environment variable | Contents |
 | --- | --- |
@@ -121,8 +121,7 @@ Per-assignment overrides (a different command for `review` only, for example) ar
 - `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
 - `.github/workflows/internal/` — partials called by the public workflows: `triage.yml`, `plan.yml`, `build.yml`, `reviewer.yml`, `automerge_risk.yml`, `oracle.yml`.
 - `.github/actions/agent/` — the agent seam: context prep, command execution, env contract.
-- `agent/factory_agent.py` — the default agent, with prompt assets in `agent/assignments/`.
-- `.github/workflows/internal/reviewers/<name>/instructions.md` — one prompt per reviewer.
+- `.github/actions/agent/` — the agent seam: `action.yml` (context prep and command execution), `harness.py` (the default agent), and `prompts/` (one flat prompt file per assignment and reviewer lens, prefixed by intended use: `issue_triage.md`, `review_security.md`, ...).
 - `templates/` — the three workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
 
-Adding a reviewer takes two steps: create `internal/reviewers/<name>/instructions.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.
+Adding a reviewer takes two steps: create `.github/actions/agent/prompts/review_<name>.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.

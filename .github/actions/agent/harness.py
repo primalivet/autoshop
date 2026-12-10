@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Default factory agent.
+"""Default factory agent harness.
 
 One process per assignment. All workflow context arrives as environment
-variables; outputs are files. See .github/actions/agent/action.yml for the
-full env contract.
+variables; outputs are files. See action.yml in this directory for the full
+env contract. Prompt assets live in prompts/ next to this file.
 
 Output contract per assignment:
   triage         markdown report; first line "OUT-OF-SCOPE" when not viable
@@ -69,16 +69,22 @@ def call_model(system, user):
         fail(f"model call failed: HTTP {e.code}: {e.read().decode()[:500]}")
 
 
-def assignment_prompt(name):
-    path = os.path.join(HOME, "agent", "assignments", f"{name}.md")
+def assignment_prompt(assignment):
+    """Assignment prompts live next to the action, prefixed by intended use."""
+    file_by_assignment = {"triage": "issue_triage", "plan": "issue_plan"}
+    name = file_by_assignment.get(assignment)
+    if name is None:
+        fail(f"no prompt asset for assignment '{assignment}'")
+    path = os.path.join(HOME, "prompts", f"{name}.md")
     if not os.path.exists(path):
         fail(f"missing prompt asset: {path}")
     return read(path)
 
 
 def reviewer_prompt():
-    path = os.path.join(HOME, ".github", "workflows", "internal", "reviewers",
-                        REVIEWER, "instructions.md")
+    """Reviewer prompts are flat files named review_<lens>.md."""
+    name = REVIEWER.replace("-", "_")
+    path = os.path.join(HOME, "prompts", f"review_{name}.md")
     if not os.path.exists(path):
         fail(f"missing reviewer instructions: {path}")
     return read(path)

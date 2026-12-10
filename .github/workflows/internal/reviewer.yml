@@ -7,7 +7,7 @@ on:
         required: true
         type: number
       reviewer:
-        description: 'Reviewer lens; instructions in internal/reviewers/<name>/instructions.md'
+        description: 'Reviewer lens; prompt in .github/actions/agent/prompts/review_<name>.md'
         required: true
         type: string
       model:

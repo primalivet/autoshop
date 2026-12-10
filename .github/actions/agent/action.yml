@@ -49,13 +49,6 @@ runs:
       with:
         ref: ${{ github.event.repository.default_branch || 'main' }}
 
-    - uses: actions/checkout@v4
-      with:
-        repository: primalivet/swf_actions
-        ref: main
-        path: factory
-        token: ${{ env.GH_TOKEN || github.token }}
-
     - name: Prepare context
       shell: bash
       env:
@@ -74,9 +67,10 @@ runs:
       shell: bash
       env:
         COMMAND: ${{ inputs.command }}
+        ACTION_PATH: ${{ github.action_path }}
       run: |
         if [ -z "$COMMAND" ]; then
-          COMMAND='["python3","factory/agent/factory_agent.py"]'
+          COMMAND="[\"python3\",\"$ACTION_PATH/harness.py\"]"
         fi
         if ! echo "$COMMAND" | jq -e 'type == "array" and length > 0 and all(type == "string")' > /dev/null; then
           echo "::error::agent command must be a JSON array of strings, e.g. [\"python3\",\".github/factory/agent.py\"]"
@@ -96,7 +90,7 @@ runs:
         PR_NUMBER: ${{ inputs.pr_number }}
         GH_TOKEN: ${{ env.GH_TOKEN }}
         MODEL_API_KEY: ${{ env.MODEL_API_KEY }}
-        FACTORY_HOME: factory
+        FACTORY_HOME: ${{ github.action_path }}
         FACTORY_ISSUE_JSON: /tmp/factory-issue.json
         FACTORY_PR_DIFF: /tmp/factory-pr.diff
         FACTORY_CONTEXT: ${{ inputs.context_file }}
