@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="${1:-primalivet/autoshop_playground}"
 LABELS=(new triaged planned building done blocked oracle-bypass)
-REQUIRED_CHECKS=('["ci / ci","Verification oracle / oracle"]')
+REQUIRED_CHECKS=('["ci","verify / oracle / oracle"]')
 
 echo "==> seeding $REPO"
 gh repo view "$REPO" --json name >/dev/null || { echo "repo $REPO not found"; exit 1; }
