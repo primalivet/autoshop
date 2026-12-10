@@ -40,8 +40,11 @@ jobs:
           PR: ${{ inputs.pr_number }}
         run: |
           # --required so the gate does not wait on itself; the gate workflow
-          # must therefore NOT be configured as a required check.
-          if gh pr checks "$PR" --required --watch --interval 30; then
+          # must therefore NOT be configured as a required check. A PR with
+          # no required checks at all counts as green: nothing to wait for.
+          if gh pr checks "$PR" --required --watch --interval 30 2>/tmp/factory-checks.log; then
+            echo "red=false" >> "$GITHUB_OUTPUT"
+          elif grep -qi "no required checks" /tmp/factory-checks.log; then
             echo "red=false" >> "$GITHUB_OUTPUT"
           else
             echo "red=true" >> "$GITHUB_OUTPUT"

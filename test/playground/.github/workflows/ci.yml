@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: smoke
+        run: |
+          # A FAIL file in the PR turns this check red on purpose; the red-CI
+          # scenario relies on it.
+          if [ -f FAIL ]; then
+            echo "::error::FAIL file present — CI is red on purpose"
+            exit 1
+          fi
+          echo "green"

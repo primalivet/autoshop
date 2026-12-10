@@ -1,0 +1,31 @@
+name: Factory verification
+
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify:
+    if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
+    uses: primalivet/autoshop/.github/workflows/verification.yml@main
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      agent_command: '["python3", ".github/factory/agent.py"]'
+      run_oracle: true
+      oracle_config: |
+        oracles:
+          codeowners:
+            enabled: true
+            bypass_label: oracle-bypass
+          protected_paths:
+            enabled: true
+            paths:
+              - ".github/workflows/**"
+            bypass_label: oracle-bypass
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

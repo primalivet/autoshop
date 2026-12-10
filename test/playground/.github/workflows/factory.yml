@@ -1,0 +1,22 @@
+name: Software factory
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  issues: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  route:
+    if: contains(fromJSON('["new","triaged","planned","building"]'), github.event.label.name)
+    uses: primalivet/autoshop/.github/workflows/orchestrate.yml@main
+    with:
+      issue_number: ${{ github.event.issue.number }}
+      stage: ${{ github.event.label.name }}
+      agent_command: '["python3", ".github/factory/agent.py"]'
+    secrets:
+      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
