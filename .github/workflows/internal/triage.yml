@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - id: agent
-        uses: primalivet/swf_actions/.github/actions/agent@main
+        uses: primalivet/autoshop/.github/actions/agent@main
         with:
           assignment: triage
           issue_number: ${{ inputs.issue_number }}

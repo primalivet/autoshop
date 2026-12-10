@@ -45,7 +45,7 @@ jobs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
       - id: agent
-        uses: primalivet/swf_actions/.github/actions/agent@main
+        uses: primalivet/autoshop/.github/actions/agent@main
         with:
           assignment: review
           reviewer: ${{ inputs.reviewer }}

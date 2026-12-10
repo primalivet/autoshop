@@ -12,7 +12,7 @@ permissions:
 jobs:
   route:
     if: contains(fromJSON('["new","triaged","planned","building"]'), github.event.label.name)
-    uses: primalivet/swf_actions/.github/workflows/orchestrate.yml@main
+    uses: primalivet/autoshop/.github/workflows/orchestrate.yml@main
     with:
       issue_number: ${{ github.event.issue.number }}
       stage: ${{ github.event.label.name }}

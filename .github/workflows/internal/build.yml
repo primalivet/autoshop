@@ -42,7 +42,7 @@ jobs:
         run: gh issue edit "$ISSUE" --remove-label planned --add-label building || true
 
       - id: agent
-        uses: primalivet/swf_actions/.github/actions/agent@main
+        uses: primalivet/autoshop/.github/actions/agent@main
         with:
           assignment: build
           issue_number: ${{ inputs.issue_number }}

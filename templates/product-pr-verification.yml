@@ -13,7 +13,7 @@ jobs:
     # Re-run when a human adds the oracle bypass label so a bypassed PR can
     # proceed. If you change bypass_label in oracle_config, change it here too.
     if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
-    uses: primalivet/swf_actions/.github/workflows/verification.yml@main
+    uses: primalivet/autoshop/.github/workflows/verification.yml@main
     with:
       pr_number: ${{ github.event.pull_request.number }}
       model: ''                       # set the model all reviewers use

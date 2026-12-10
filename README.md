@@ -1,4 +1,4 @@
-# swf_actions
+# autoshop
 
 Shared GitHub Actions workflows that run a software factory. A label on an issue starts a triage, plan, and build pipeline. Pull requests from that pipeline get parallel agent reviews, one deterministic oracle check, and an aggregated verdict that decides whether GitHub can auto-merge.
 
