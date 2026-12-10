@@ -10,7 +10,19 @@ permissions:
   pull-requests: write
 
 jobs:
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      token: ${{ steps.app.outputs.token }}
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
   route:
+    needs: token
     if: contains(fromJSON('["new","triaged","planned","building"]'), github.event.label.name)
     uses: primalivet/autoshop/.github/workflows/orchestrate.yml@main
     with:
@@ -18,5 +30,5 @@ jobs:
       stage: ${{ github.event.label.name }}
       agent_command: '["python3", ".github/factory/agent.py"]'
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      FACTORY_TOKEN: ${{ needs.token.outputs.token }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}

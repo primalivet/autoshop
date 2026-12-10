@@ -10,10 +10,22 @@ permissions:
   checks: read
 
 jobs:
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      token: ${{ steps.app.outputs.token }}
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
   gate:
+    needs: token
     if: github.event.action != 'labeled' || github.event.label.name == 'oracle-bypass'
     uses: primalivet/autoshop/.github/workflows/gate.yml@main
     with:
       pr_number: ${{ github.event.pull_request.number }}
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      FACTORY_TOKEN: ${{ needs.token.outputs.token }}
