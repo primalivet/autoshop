@@ -1,4 +1,4 @@
-name: Factory triage
+name: Orchestrate triage
 
 on:
   workflow_call:

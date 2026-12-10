@@ -1,4 +1,4 @@
-name: Factory reviewer
+name: Verification reviewer
 
 on:
   workflow_call:
