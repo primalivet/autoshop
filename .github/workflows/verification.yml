@@ -117,7 +117,7 @@ jobs:
   # Aggregator: runs after all other reviewers, reads their verdicts (artifacts)
   # and their review comments on the PR. GREEN lets GitHub auto-merge proceed
   # when this check is required; RED fails the check and holds the merge.
-  automerge-risk:
+  automerge_risk:
     needs: review
     if: always() && inputs.run_automerge_risk
     uses: ./.github/workflows/internal/automerge_risk.yml
@@ -131,7 +131,7 @@ jobs:
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
   # Deterministic config-driven guard (no model). Runs beside the reviewers;
-  # its artifact feeds the aggregate verdict and the automerge-risk reviewer.
+  # its artifact feeds the aggregate verdict and the automerge_risk reviewer.
   oracle:
     if: inputs.run_oracle
     uses: ./.github/workflows/internal/oracle.yml
@@ -142,7 +142,7 @@ jobs:
       FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
 
   verdict:
-    needs: [review, automerge-risk, oracle]
+    needs: [review, automerge_risk, oracle]
     if: always()
     runs-on: ubuntu-latest
     outputs:

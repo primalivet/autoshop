@@ -60,10 +60,10 @@ jobs:
             gh pr view "$PR" --json comments --jq '
               [.comments[]
                | .body as $b
-               | select($b | test("<!-- factory-review:[a-z-]+ -->"))
-               | {name: ($b | capture("<!-- factory-review:(?<n>[a-z-]+) -->").n),
+               | select($b | test("<!-- factory-review:[a-z_-]+ -->"))
+               | {name: ($b | capture("<!-- factory-review:(?<n>[a-z_-]+) -->").n),
                   body: $b}]
-              | map(select(.name != "automerge-risk"))
+              | map(select(.name != "automerge_risk"))
               | group_by(.name)
               | map(last)
               | .[]
@@ -79,7 +79,7 @@ jobs:
         uses: primalivet/swf_actions/.github/actions/agent@main
         with:
           assignment: risk_analysis
-          reviewer: automerge-risk
+          reviewer: automerge_risk
           pr_number: ${{ inputs.pr_number }}
           model: ${{ inputs.model }}
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
@@ -112,9 +112,9 @@ jobs:
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
           {
-            echo "## 🏭 Factory review — \`automerge-risk\`"
+            echo "## 🏭 Factory review — \`automerge_risk\`"
             echo
-            echo "<!-- factory-review:automerge-risk -->"
+            echo "<!-- factory-review:automerge_risk -->"
             echo
             cat "$REPORT"
           } > comment.md
@@ -122,7 +122,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: verdict-automerge-risk
+          name: verdict-automerge_risk
           path: verdict.txt
 
       - name: RED fails the check (auto-merge holds)
