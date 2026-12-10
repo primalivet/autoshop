@@ -5,8 +5,10 @@ on:
     types: [opened, synchronize, labeled]
 
 permissions:
+  issues: write
   contents: read
   pull-requests: write
+  checks: read
 
 jobs:
   verify:

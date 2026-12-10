@@ -74,8 +74,10 @@ on:
         value: ${{ jobs.verdict.outputs.verdict }}
 
 permissions:
+  issues: write
   contents: read
   pull-requests: write
+  checks: read
 
 jobs:
   matrix:
@@ -189,3 +191,94 @@ jobs:
       - name: Enforce aggregate
         if: steps.aggregate.outputs.verdict == 'RED'
         run: exit 1
+
+  # Closes the loop: watches the consumer's required checks and moves the
+  # linked issue to done or blocked. NOT a required check itself — it waits
+  # on required checks and would end up waiting on itself.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - id: app-token
+        if: env.FACTORY_APP_ID != ''
+        env:
+          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ env.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
+      - name: Resolve linked issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          n=$(gh pr view "$PR" --json body --jq '.body | capture("#(?<n>[0-9]+)").n' || true)
+          if [ -z "$n" ]; then
+            echo "::error::PR body has no '#<number>' reference — cannot find the issue to move"
+            exit 1
+          fi
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Watch required checks
+        id: checks
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          # --required so the gate does not wait on itself; the gate job
+          # must therefore NOT be configured as a required check. A PR with
+          # no required checks at all counts as green: nothing to wait for.
+          if gh pr checks "$PR" --required --watch --interval 30 2>/tmp/factory-checks.log; then
+            echo "red=false" >> "$GITHUB_OUTPUT"
+          elif grep -qi "no required checks" /tmp/factory-checks.log; then
+            echo "red=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "red=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Done
+        if: steps.checks.outputs.red == 'false'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.issue.outputs.number }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          gh pr comment "$PR" --body "🏭 all required checks green — issue #$ISSUE → done"
+          gh issue edit "$ISSUE" --remove-label building || true
+          gh issue edit "$ISSUE" --remove-label blocked || true
+          gh issue edit "$ISSUE" --add-label done
+
+      - name: Retry or block
+        if: steps.checks.outputs.red == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.issue.outputs.number }}
+          PR: ${{ inputs.pr_number }}
+        run: |
+          # An oracle failure is a policy decision, not a defect the build
+          # agent can fix: retrying would burn two runs for nothing. The
+          # oracle sets this label before its check turns red, so it is
+          # always present by the time the gate looks.
+          if gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx 'oracle-failed'; then
+            gh pr comment "$PR" --body "🏭 oracle failure — issue #$ISSUE → blocked. See the oracle comment on this PR for what triggered it. Add the bypass label to accept the risk, or change the plan."
+            gh issue edit "$ISSUE" --remove-label building || true
+            gh issue edit "$ISSUE" --add-label blocked
+            exit 0
+          fi
+          fails=$(gh pr view "$PR" --json comments \
+            --jq '[.comments[] | select(.body == "gate:red")] | length')
+          if [ "$fails" -ge 2 ]; then
+            gh pr comment "$PR" --body "🏭 3 red gate runs — issue #$ISSUE → blocked. Needs a human."
+            gh issue edit "$ISSUE" --remove-label building
+            gh issue edit "$ISSUE" --add-label blocked
+          else
+            gh pr comment "$PR" --body "gate:red"
+            gh issue edit "$ISSUE" --remove-label building || true
+            gh issue edit "$ISSUE" --add-label building
+          fi

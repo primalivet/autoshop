@@ -37,7 +37,7 @@ The `automerge_risk` reviewer reads three inputs: the mechanical verdicts (passe
 
 Model reviewers judge; oracles decide on facts. An oracle is a scripted check driven by config, with no model in the loop, so its result is fully reproducible.
 
-The oracle is opt-in. The consuming repo sets `run_oracle: true` in its verification workflow, alongside the reviewer toggles. Its config is the `oracle_config` input, and the commented example in [`templates/product-pr-verification.yml`](templates/product-pr-verification.yml) is the starting point. An oracle that runs without a config fails with an error rather than passing silently.
+The oracle is opt-in. The consuming repo sets `run_oracle: true` in its verification workflow, alongside the reviewer toggles. Its config is the `oracle_config` input, and the commented example in [`templates/factory_verification.yml`](templates/factory_verification.yml) is the starting point. An oracle that runs without a config fails with an error rather than passing silently.
 
 ```yaml
 oracles:
@@ -73,11 +73,11 @@ The gate must not be a required check itself. It waits on required checks and wo
 
 ## How to use the factory in a repository
 
-1. Copy the three files from [`templates/`](templates/) into your repo under `.github/workflows/`.
+1. Copy the two files from [`templates/`](templates/) into your repo under `.github/workflows/`.
 2. Set repository secrets:
    - `FACTORY_TOKEN` — a token with `repo` and `workflow` scopes, **or** `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo (bot identity; recommended)
    - `MODEL_API_KEY` — a key for the model backend your agents use
-3. In `product-pr-verification.yml` and `product-issue-trigger.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
+3. In `factory_verification.yml` and `factory_build.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
 5. To enable auto-merge, allow auto-merge in the repo settings and make `Verification automerge risk / risk` a required check in branch protection. The build agent then enables auto-merge on every PR it opens; if auto-merge is not allowed in the repo, that step fails harmlessly and nothing changes. With the verdict required, the PR merges only when all reviewers are green. Make the `Verification / oracle` check required too if an oracle failure should hold the merge.
 
@@ -119,11 +119,10 @@ Per-assignment overrides (a different command for `review` only, for example) ar
 ## File layout
 
 - `.github/workflows/orchestrate.yml` — public. Routes a label move to the right stage.
-- `.github/workflows/verification.yml` — public. Parallel reviewers, the oracle, and the aggregated verdict.
-- `.github/workflows/gate.yml` — public. Watches required checks and closes the loop on the issue.
+- `.github/workflows/verification.yml` — public. Parallel reviewers, the oracle, the aggregated verdict, and the gate that watches required checks and closes the loop on the issue.
 - `.github/workflows/{triage,plan,build,reviewer,automerge_risk,oracle}.yml` — partials called by the public workflows. GitHub requires reusable workflows to sit directly in `.github/workflows/`, so they live at the top level and are callable only via `workflow_call`.
 - `.github/actions/agent/` — the agent seam: context prep, command execution, env contract.
 - `.github/actions/agent/` — the agent seam: `action.yml` (context prep and command execution), `harness.py` (the default agent), and `prompts/` (one flat prompt file per assignment and reviewer lens, prefixed by intended use: `issue_triage.md`, `review_security.md`, ...).
-- `templates/` — the three workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
+- `templates/` — the two workflow files to copy into a consuming repo, plus `agent-skeleton.py` for writing your own agent.
 
 Adding a reviewer takes two steps: create `.github/actions/agent/prompts/review_<name>.md`, and add a `run_<name>` toggle input wired into the matrix job in `verification.yml`.
