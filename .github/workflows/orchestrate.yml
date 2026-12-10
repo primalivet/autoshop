@@ -1,4 +1,4 @@
-name: Factory orchestrate
+name: Orchestrate
 
 on:
   workflow_call:

@@ -1,4 +1,4 @@
-name: Factory automerge risk
+name: Verification automerge risk
 
 on:
   workflow_call:

@@ -1,4 +1,4 @@
-name: Factory plan
+name: Orchestrate plan
 
 on:
   workflow_call:

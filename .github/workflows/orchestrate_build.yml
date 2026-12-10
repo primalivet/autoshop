@@ -1,4 +1,4 @@
-name: Factory build
+name: Orchestrate build
 
 on:
   workflow_call:
