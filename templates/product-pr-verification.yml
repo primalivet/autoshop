@@ -18,6 +18,8 @@ jobs:
       pr_number: ${{ github.event.pull_request.number }}
       model: ''                       # set the model all reviewers use
       # model_map: '{"docs":"other-model"}'
+      # agent_command: '["python3", ".github/factory/agent.py"]'
+      # agent_command_review: '["uv", "run", "./tools/review_bot", "--strict"]'
       # run_docs: false               # toggles per reviewer
       run_oracle: false
       # oracle_config: |              # required when run_oracle is true

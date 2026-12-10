@@ -6,9 +6,24 @@ on:
       issue_number:
         required: true
         type: number
+      model:
+        required: false
+        type: string
+        default: ''
+      model_api_base:
+        required: false
+        type: string
+        default: ''
+      command:
+        description: 'Agent command as a JSON array. Empty = factory default agent.'
+        required: false
+        type: string
+        default: ''
     secrets:
       FACTORY_TOKEN:
         required: true
+      MODEL_API_KEY:
+        required: false
 
 permissions:
   issues: write
@@ -19,22 +34,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Produce implementation plan
+      - id: agent
+        uses: primalivet/swf_actions/.github/actions/agent@main
+        with:
+          assignment: plan
+          issue_number: ${{ inputs.issue_number }}
+          model: ${{ inputs.model }}
+          model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
+          command: ${{ inputs.command }}
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          ISSUE: ${{ inputs.issue_number }}
-        run: |
-          gh issue view "$ISSUE" --json title,body,comments > /tmp/issue.json
-          # TODO: replace with your planning agent invocation.
-          # Contract:
-          #   input:  /tmp/issue.json (triage report is in the comments)
-          #   output: /tmp/plan.md — markdown implementation plan
-          echo "placeholder: run planning agent" > /tmp/plan.md
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
       - name: Post plan and move label
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
           ISSUE: ${{ inputs.issue_number }}
+          REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
-          gh issue comment "$ISSUE" --body-file /tmp/plan.md
+          gh issue comment "$ISSUE" --body-file "$REPORT"
           gh issue edit "$ISSUE" --remove-label triaged --add-label planned
