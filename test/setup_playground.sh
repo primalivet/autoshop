@@ -2,7 +2,7 @@
 # Seeds the autoshop playground repo: workflows, stub agent, labels, branch
 # protection, secrets. Idempotent — re-running resets the bench content.
 #
-# usage: test/setup-playground.sh [owner/repo]
+# usage: test/setup_playground.sh [owner/repo]
 # env:
 #   FACTORY_APP_ID            optional; when set with FACTORY_APP_PRIVATE_KEY,
 #                             both stored as playground secrets. The workflows
@@ -79,4 +79,4 @@ fi
 
 echo "==> enabling auto-merge"
 gh repo edit "$REPO" --enable-auto-merge
-echo "==> done. run scenarios with: test/run-scenario.sh <flow|green|red|oracle|bypass>"
+echo "==> done. run scenarios with: test/run_scenario.sh <flow|green|red|oracle|bypass>"
