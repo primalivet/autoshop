@@ -17,9 +17,9 @@ on:
       FACTORY_APP_PRIVATE_KEY:
         required: true
 
-permissions:
-  contents: read
-  pull-requests: write
+# Every GitHub call uses the App token minted below, so the default
+# GITHUB_TOKEN gets no permissions.
+permissions: {}
 
 jobs:
   oracle:
@@ -28,16 +28,26 @@ jobs:
     outputs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
-      - id: app-token
+      # Reads the PR and its diff, creates and sets the oracle-failed label,
+      # and comments.
+      - name: Mint factory token
+        id: app-token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
 
+      # persist-credentials: false keeps the token out of .git/config, where
+      # code from the PR checkout could read it.
       - uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
           fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - name: Read oracle config
         env:

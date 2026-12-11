@@ -14,9 +14,15 @@ An issue moves through five labels. A human creates the issue with the `new` lab
 
 There is no review label on issues. The pull request is what gets reviewed.
 
-Labels are moved with a GitHub App installation token, never the default `GITHUB_TOKEN`. Events caused by the default token do not trigger new workflow runs, so using it would stall the pipeline.
+The factory acts on GitHub only as a GitHub App, never with the default `GITHUB_TOKEN`. Events caused by the default token do not trigger new workflow runs, so a label move or a push made with it would stall the pipeline. Every factory workflow sets `permissions: {}`, so the default token has no access and anything that falls back to it fails loudly.
 
-Set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo. The factory mints an installation token at the start of every job that needs one, so commits, PRs, and comments are attributed to the app's bot account. App tokens cannot cross a job boundary (the runner drops job outputs that match a masked secret), which is why the factory mints per job rather than accepting a pre-minted token.
+Set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo. Each job mints its own installation token, so commits, PRs, and comments are attributed to the app's bot account. App tokens cannot cross a job boundary (the runner drops job outputs that match a masked secret), which is why the factory mints per job rather than accepting a pre-minted token.
+
+Each token gets only the permissions its job needs:
+
+- The factory's own steps (posting comments, moving labels, enabling auto-merge, watching checks) use a token scoped to exactly those calls.
+- Agents get a separate token. It is read-only for triage, plan, review, and risk analysis. For build it can push and open pull requests, but it has no workflows permission, so a build agent cannot change files under `.github/workflows/`.
+- Checkouts never save a token in the repo's git config. The build agent pushes through `gh`'s git credential helper, which reads the agent token from the environment.
 
 ## How the review pipeline works
 
@@ -75,7 +81,7 @@ The gate must not be a required check itself. It waits on required checks and wo
 
 1. Copy the two files from [`templates/`](templates/) into your repo under `.github/workflows/`.
 2. Set repository secrets:
-   - `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` — from a GitHub App installed on the repo (the factory's bot identity)
+   - `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` — from a GitHub App installed on the repo (the factory's bot identity). Grant the App these repository permissions: Contents (read and write), Issues (read and write), Pull requests (read and write), Checks (read), and Commit statuses (read). A job that asks for a permission the App lacks fails when it mints its token.
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `factory_verification.yml` and `factory_build.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
@@ -93,7 +99,7 @@ By default the command is the factory's own agent, [`harness.py`](.github/action
 | `REVIEWER` | the reviewer lens, when the assignment is `review` or `risk_analysis` |
 | `PR_NUMBER` / `ISSUE_NUMBER` | where the event came from |
 | `MODEL` / `MODEL_API_KEY` / `MODEL_API_BASE` | model name, key, and an OpenAI-compatible base URL |
-| `GH_TOKEN` | the factory token, for `gh` calls |
+| `GH_TOKEN` | a GitHub App token for `gh` and `git` calls: read-only, except for `build`, where it can push and open pull requests |
 | `FACTORY_ISSUE_JSON` | path to the issue's title, body, comments, labels |
 | `FACTORY_PR_DIFF` | path to the pull request diff |
 | `FACTORY_CONTEXT` | path to extra context (reviewer verdicts and comments for `risk_analysis`) |
@@ -114,7 +120,7 @@ agent_command: '["python3", ".github/factory/agent.py"]'
 
 Per-assignment overrides (a different command for `review` only, for example) are a planned addition; today one command serves every assignment, and the script dispatches on `ASSIGNMENT`.
 
-[`templates/agent_skeleton.py`](templates/agent_skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the factory token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
+[`templates/agent_skeleton.py`](templates/agent_skeleton.py) is the starting point for such a script: it reads the environment, dispatches on `ASSIGNMENT`, and documents the output rules. Commands always run from the consumer repo's default-branch checkout, never from a pull request head, so a PR cannot replace the code that runs with the agent token in its environment. A custom review agent that wants the full PR tree can fetch it itself; the diff file is provided either way.
 
 ## File layout
 

@@ -61,7 +61,9 @@ def build():
                   "--json", "number", "--jq", ".[0].number").strip()
     if existing:
         # Gate retry: iterate on the branch we already own. An empty commit
-        # still synchronizes the PR, so the gate re-judges it.
+        # still synchronizes the PR, so the gate re-judges it. That works
+        # because the push uses the App token (GH_TOKEN): a push made with
+        # the default GITHUB_TOKEN would start no workflow runs.
         run(["git", "fetch", "-q", "origin", branch])
         run(["git", "checkout", "-q", branch])
         run(["git", "commit", "-q", "--allow-empty", "-m", f"stub retry for #{ISSUE}"])

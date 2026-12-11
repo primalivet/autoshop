@@ -136,9 +136,7 @@ def do_plan():
 def do_review():
     text = call_model(
         reviewer_prompt(),
-        f"Pull request diff:\n\n{read(PR_DIFF) or '(empty diff)'}\n\n"
-        "GH_TOKEN is set in the environment; you may use `gh` commands to "
-        "inspect the pull request for more context.",
+        f"Pull request diff:\n\n{read(PR_DIFF) or '(empty diff)'}",
     )
     write_report(text, verdict=extract_verdict(text))
 

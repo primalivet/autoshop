@@ -71,11 +71,9 @@ on:
         description: "GREEN or RED across all enabled reviewers"
         value: ${{ jobs.verdict.outputs.verdict }}
 
-permissions:
-  issues: write
-  contents: read
-  pull-requests: write
-  checks: read
+# Every GitHub call uses an App token minted in the job that makes it, so the
+# default GITHUB_TOKEN gets no permissions.
+permissions: {}
 
 jobs:
   matrix:
@@ -194,11 +192,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - id: app-token
+      # Reads the PR and watches its checks and commit statuses.
+      - name: Mint factory token
+        id: app-token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-checks: read
+          permission-pull-requests: read
+          permission-statuses: read
 
       - name: Resolve linked issue
         id: issue
@@ -232,10 +235,21 @@ jobs:
             echo "red=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # The watch can take most of the job's 60 minutes and App tokens live
+      # one hour, so the steps that comment and move labels get a fresh token.
+      - name: Mint fresh factory token
+        id: post-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Done
         if: steps.checks.outputs.red == 'false'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.post-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ steps.issue.outputs.number }}
           PR: ${{ inputs.pr_number }}
@@ -248,7 +262,7 @@ jobs:
       - name: Retry or block
         if: steps.checks.outputs.red == 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.post-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ steps.issue.outputs.number }}
           PR: ${{ inputs.pr_number }}

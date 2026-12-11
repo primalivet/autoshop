@@ -27,20 +27,34 @@ on:
       FACTORY_APP_PRIVATE_KEY:
         required: true
 
-permissions:
-  contents: read
-  pull-requests: write
+# Every GitHub call uses an App token minted below, so the default
+# GITHUB_TOKEN gets no permissions.
+permissions: {}
 
 jobs:
   risk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - id: app-token
+      # Factory token: reads review comments and posts the risk comment.
+      - name: Mint factory token
+        id: app-token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      # Agent token: read-only, so the agent cannot write to the repo.
+      - name: Mint agent token
+        id: agent-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
 
       - name: Download reviewer verdicts
         continue-on-error: true
@@ -93,9 +107,9 @@ jobs:
           model: ${{ inputs.model }}
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
           command: ${{ inputs.command }}
+          github_token: ${{ steps.agent-token.outputs.token }}
           context_file: /tmp/risk-context.md
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
       - name: Extract verdict (deterministic)

@@ -30,6 +30,12 @@ inputs:
     description: 'Optional extra context file, exposed to the agent as FACTORY_CONTEXT'
     required: false
     default: ''
+  github_token:
+    description: >-
+      GitHub App installation token for the agent: used for the checkout, the
+      context fetch, the agent's own gh calls and, for build, git push. Mint it
+      with only the permissions the assignment needs (read-only except build).
+    required: true
 
 outputs:
   report_path:
@@ -44,15 +50,19 @@ runs:
   steps:
     # The agent command always comes from the DEFAULT branch of the consumer
     # repo, never from a pull request head: a PR must not be able to replace
-    # the code that runs with the factory's GitHub token in its environment.
+    # the code that runs with the agent's GitHub token in its environment.
+    # persist-credentials: false keeps the token out of .git/config, so git
+    # never falls back to a saved credential.
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.event.repository.default_branch || 'main' }}
+        token: ${{ inputs.github_token }}
+        persist-credentials: false
 
     - name: Prepare context
       shell: bash
       env:
-        GH_TOKEN: ${{ env.GH_TOKEN }}
+        GH_TOKEN: ${{ inputs.github_token }}
         ISSUE_NUMBER: ${{ inputs.issue_number }}
         PR_NUMBER: ${{ inputs.pr_number }}
       run: |
@@ -78,6 +88,17 @@ runs:
         fi
         echo "AGENT_COMMAND=$COMMAND" >> "$GITHUB_ENV"
 
+    # The build agent pushes with plain git. The gh credential helper reads
+    # GH_TOKEN from the environment on each push and stores nothing on disk,
+    # so pushes come from the App and start the PR's workflows. Pushes made
+    # with the default GITHUB_TOKEN would start none.
+    - name: Let git push with the agent token
+      if: inputs.assignment == 'build'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+      run: gh auth setup-git
+
     - name: Run agent
       id: agent
       shell: bash
@@ -88,7 +109,7 @@ runs:
         MODEL_API_BASE: ${{ inputs.model_api_base }}
         ISSUE_NUMBER: ${{ inputs.issue_number }}
         PR_NUMBER: ${{ inputs.pr_number }}
-        GH_TOKEN: ${{ env.GH_TOKEN }}
+        GH_TOKEN: ${{ inputs.github_token }}
         MODEL_API_KEY: ${{ env.MODEL_API_KEY }}
         FACTORY_HOME: ${{ github.action_path }}
         FACTORY_ISSUE_JSON: /tmp/factory-issue.json
