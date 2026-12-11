@@ -27,21 +27,25 @@ on:
       FACTORY_APP_PRIVATE_KEY:
         required: true
 
-permissions:
-  issues: write
-  contents: write
-  pull-requests: write
+# Every GitHub call uses an App token minted below, so the default
+# GITHUB_TOKEN gets no permissions. That includes the agent's git push: a
+# push made with GITHUB_TOKEN would start no workflow runs on the PR.
+permissions: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - id: app-token
+      # App tokens live one hour and this job may run for 60 minutes, so each
+      # token is minted right before the steps that use it.
+      - name: Mint factory token
+        id: app-token
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
 
       - name: Enter building
         env:
@@ -49,6 +53,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ inputs.issue_number }}
         run: gh issue edit "$ISSUE" --remove-label planned --add-label building || true
+
+      # Agent token: push a branch and open or update its PR. No workflows
+      # permission, so the agent cannot change files under .github/workflows/.
+      - name: Mint agent token
+        id: agent-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: read
+          permission-pull-requests: write
 
       - id: agent
         uses: primalivet/autoshop/.github/actions/agent@main
@@ -58,8 +74,8 @@ jobs:
           model: ${{ inputs.model }}
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
           command: ${{ inputs.command }}
+          github_token: ${{ steps.agent-token.outputs.token }}
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
       - name: Resolve PR number
@@ -74,13 +90,26 @@ jobs:
           fi
           echo "pr_number=$n" >> "$GITHUB_OUTPUT"
 
+      # Fresh token for the steps after the agent: enable auto-merge and
+      # comment on the issue.
+      - name: Mint fresh factory token
+        id: post-token
+        if: steps.pr.outputs.pr_number
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       # If the consumer repo allows auto-merge, the PR merges on its own once
       # the consumer's required checks pass. If it does not, this fails and
       # the || true keeps the build green — branch protection stays in charge.
       - name: Enable auto-merge
         if: steps.pr.outputs.pr_number
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.post-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ steps.pr.outputs.pr_number }}
         run: gh pr merge --auto --merge "$PR" || true
@@ -90,7 +119,7 @@ jobs:
       - name: Report PR
         if: steps.pr.outputs.pr_number
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.post-token.outputs.token }}
           ISSUE: ${{ inputs.issue_number }}
           PR: ${{ steps.pr.outputs.pr_number }}
         run: |
