@@ -15,6 +15,11 @@ Contract:
     review         markdown review; last line "FACTORY-VERDICT: GREEN|RED"
     risk_analysis  merge-risk summary; same verdict line convention
   stdout (build only): final line "pr_number=<n>"
+
+GH_TOKEN is a GitHub App token. It is read-only for every assignment except
+build. For build it can push and open pull requests, and git is already set
+up to push with it: use plain `git push`, not a credential of your own, or
+the pull request's checks will not start.
 """
 import json
 import os
@@ -58,7 +63,8 @@ def plan():
 
 
 def build():
-    # Implement on a branch, push, open/update a PR containing
+    # Implement on a branch, push with plain `git push` (git already uses
+    # GH_TOKEN), open/update a PR containing
     # f"Closes #{os.environ['ISSUE_NUMBER']}", then print the number:
     # print(f"pr_number={n}")
     raise NotImplementedError("run your coding agent here")
