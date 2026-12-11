@@ -25,14 +25,12 @@ on:
         type: string
         default: ''
     secrets:
-      FACTORY_TOKEN:
-        required: true
       MODEL_API_KEY:
         required: false
       FACTORY_APP_ID:
-        required: false
+        required: true
       FACTORY_APP_PRIVATE_KEY:
-        required: false
+        required: true
 
 permissions:
   issues: write
@@ -53,7 +51,6 @@ jobs:
       model_api_base: ${{ inputs.model_api_base }}
       command: ${{ inputs.agent_command }}
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -67,7 +64,6 @@ jobs:
       model_api_base: ${{ inputs.model_api_base }}
       command: ${{ inputs.agent_command }}
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -83,7 +79,6 @@ jobs:
       model_api_base: ${{ inputs.model_api_base }}
       command: ${{ inputs.agent_command }}
     secrets:
-      FACTORY_TOKEN: ${{ secrets.FACTORY_TOKEN }}
       MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

@@ -12,12 +12,10 @@ on:
         type: string
         default: ''
     secrets:
-      FACTORY_TOKEN:
-        required: true
       FACTORY_APP_ID:
-        required: false
+        required: true
       FACTORY_APP_PRIVATE_KEY:
-        required: false
+        required: true
 
 permissions:
   contents: read
@@ -31,12 +29,9 @@ jobs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
       - id: app-token
-        if: env.FACTORY_APP_ID != ''
-        env:
-          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
         uses: actions/create-github-app-token@v1
         with:
-          app-id: ${{ env.FACTORY_APP_ID }}
+          app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
       - uses: actions/checkout@v4
@@ -62,7 +57,7 @@ jobs:
 
       - name: Collect inputs
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
         run: |
           gh pr diff "$PR" --name-only > /tmp/changed-files.txt
@@ -179,7 +174,7 @@ jobs:
 
       - name: Act on verdict
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
         run: |
           v=$(cat /tmp/oracle-verdict.txt)
