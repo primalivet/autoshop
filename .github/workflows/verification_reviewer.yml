@@ -24,14 +24,12 @@ on:
         type: string
         default: ''
     secrets:
-      FACTORY_TOKEN:
-        required: true
       MODEL_API_KEY:
         required: false
       FACTORY_APP_ID:
-        required: false
+        required: true
       FACTORY_APP_PRIVATE_KEY:
-        required: false
+        required: true
     outputs:
       verdict:
         description: 'GREEN or RED'
@@ -49,12 +47,9 @@ jobs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
       - id: app-token
-        if: env.FACTORY_APP_ID != ''
-        env:
-          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
         uses: actions/create-github-app-token@v1
         with:
-          app-id: ${{ env.FACTORY_APP_ID }}
+          app-id: ${{ secrets.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
       - id: agent
@@ -67,7 +62,7 @@ jobs:
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
           command: ${{ inputs.command }}
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
       - name: Extract verdict (deterministic)
@@ -88,7 +83,7 @@ jobs:
 
       - name: Post review comment
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.FACTORY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |

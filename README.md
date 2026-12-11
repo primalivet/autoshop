@@ -14,9 +14,9 @@ An issue moves through five labels. A human creates the issue with the `new` lab
 
 There is no review label on issues. The pull request is what gets reviewed.
 
-Labels are moved with the `FACTORY_TOKEN` secret (a personal access token or GitHub App token), never the default `GITHUB_TOKEN`. Events caused by the default token do not trigger new workflow runs, so using it would stall the pipeline.
+Labels are moved with a GitHub App installation token, never the default `GITHUB_TOKEN`. Events caused by the default token do not trigger new workflow runs, so using it would stall the pipeline.
 
-For a bot identity, set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` instead of (or alongside) `FACTORY_TOKEN`: the factory mints a GitHub App installation token at the start of every job that needs one, so commits, PRs, and comments are attributed to the app's bot account. A personal access token in `FACTORY_TOKEN` still works as a fallback. App tokens cannot cross a job boundary (the runner drops job outputs that match a masked secret), which is why the factory mints per job rather than accepting a pre-minted token.
+Set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo. The factory mints an installation token at the start of every job that needs one, so commits, PRs, and comments are attributed to the app's bot account. App tokens cannot cross a job boundary (the runner drops job outputs that match a masked secret), which is why the factory mints per job rather than accepting a pre-minted token.
 
 ## How the review pipeline works
 
@@ -75,7 +75,7 @@ The gate must not be a required check itself. It waits on required checks and wo
 
 1. Copy the two files from [`templates/`](templates/) into your repo under `.github/workflows/`.
 2. Set repository secrets:
-   - `FACTORY_TOKEN` — a token with `repo` and `workflow` scopes, **or** `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo (bot identity; recommended)
+   - `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` — from a GitHub App installed on the repo (the factory's bot identity)
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `factory_verification.yml` and `factory_build.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
