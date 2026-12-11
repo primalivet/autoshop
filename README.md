@@ -66,7 +66,7 @@ The `gate` workflow runs on pull requests, waits for all required checks, and fi
 
 - All required checks pass: the issue moves from `building` to `done`.
 - The oracle failed: the issue moves straight to `blocked`. An oracle failure is a policy question only a human can answer, so the gate skips the retries that would otherwise run for nothing.
-- Other checks fail for the first or second time: the gate comments `gate:red` on the pull request and moves the issue back to `building`, which re-runs the build agent.
+- Other checks fail for the first or second time: the gate comments `gate:red` on the pull request and moves the issue back to `planned`, which re-runs the build agent (the issue goes back to `building` when that stage starts).
 - Other checks fail a third time: the issue moves to `blocked`, and a human takes over.
 
 The gate must not be a required check itself. It waits on required checks and would end up waiting on itself.

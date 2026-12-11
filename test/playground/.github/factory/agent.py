@@ -56,6 +56,19 @@ def build():
     title = issue_title()
     run(["git", "config", "user.name", "autoshop-stub"])
     run(["git", "config", "user.email", "stub@autoshop.local"])
+
+    existing = gh("pr", "list", "--head", branch, "--state", "open",
+                  "--json", "number", "--jq", ".[0].number").strip()
+    if existing:
+        # Gate retry: iterate on the branch we already own. An empty commit
+        # still synchronizes the PR, so the gate re-judges it.
+        run(["git", "fetch", "-q", "origin", branch])
+        run(["git", "checkout", "-q", branch])
+        run(["git", "commit", "-q", "--allow-empty", "-m", f"stub retry for #{ISSUE}"])
+        run(["git", "push", "-q", "origin", branch])
+        print(f"pr_number={existing}")
+        return
+
     run(["git", "checkout", "-B", branch])
     with open(f"stub-{ISSUE}.txt", "w") as f:
         f.write(f"stub change for issue {ISSUE}\n")
@@ -65,11 +78,6 @@ def build():
     run(["git", "add", "-A"])
     run(["git", "commit", "-q", "-m", f"stub changes for #{ISSUE}"])
     run(["git", "push", "-q", "-u", "origin", branch])
-    existing = gh("pr", "list", "--head", branch, "--state", "open",
-                  "--json", "number", "--jq", ".[0].number").strip()
-    if existing:
-        print(f"pr_number={existing}")
-        return
     url = gh("pr", "create", "--head", branch,
              "--title", f"[stub] changes for #{ISSUE}",
              "--body", f"Closes #{ISSUE}")
