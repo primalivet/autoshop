@@ -279,6 +279,9 @@ jobs:
             gh issue edit "$ISSUE" --add-label blocked
           else
             gh pr comment "$PR" --body "gate:red"
+            # Retry via 'planned', not 'building': the build stage sets
+            # 'building' itself, so a 'building' event would re-trigger the
+            # stage that just set it. 'planned' re-runs the build agent once.
             gh issue edit "$ISSUE" --remove-label building || true
-            gh issue edit "$ISSUE" --add-label building
+            gh issue edit "$ISSUE" --add-label planned
           fi

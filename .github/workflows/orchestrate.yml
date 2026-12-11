@@ -73,7 +73,9 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   build:
-    if: inputs.stage == 'planned' || inputs.stage == 'building'
+    # 'building' is set by this stage itself, so it must not trigger it —
+    # only 'planned' does, including gate retries, which land back there.
+    if: inputs.stage == 'planned'
     uses: ./.github/workflows/orchestrate_build.yml
     with:
       issue_number: ${{ inputs.issue_number }}

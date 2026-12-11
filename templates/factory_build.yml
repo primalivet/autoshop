@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   route:
-    if: contains(fromJSON('["new","triaged","planned","building"]'), github.event.label.name)
+    if: contains(fromJSON('["new","triaged","planned"]'), github.event.label.name)
     uses: primalivet/autoshop/.github/workflows/orchestrate.yml@main
     with:
       issue_number: ${{ github.event.issue.number }}
