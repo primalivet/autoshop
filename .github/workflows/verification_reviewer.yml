@@ -35,8 +35,6 @@ on:
         description: 'GREEN or RED'
         value: ${{ jobs.review.outputs.verdict }}
 
-# Every GitHub call uses an App token minted below, so the default
-# GITHUB_TOKEN gets no permissions.
 permissions: {}
 
 jobs:
@@ -46,7 +44,6 @@ jobs:
     outputs:
       verdict: ${{ steps.verdict.outputs.verdict }}
     steps:
-      # Factory token: posts the review comment.
       - name: Mint factory token
         id: app-token
         uses: actions/create-github-app-token@v1
@@ -55,7 +52,6 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-pull-requests: write
 
-      # Agent token: read-only, so the agent cannot write to the repo.
       - name: Mint agent token
         id: agent-token
         uses: actions/create-github-app-token@v1

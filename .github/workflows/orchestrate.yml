@@ -32,8 +32,6 @@ on:
       FACTORY_APP_PRIVATE_KEY:
         required: true
 
-# Every GitHub call uses an App token minted in the stage jobs, so the
-# default GITHUB_TOKEN gets no permissions.
 permissions: {}
 
 concurrency:

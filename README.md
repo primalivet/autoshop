@@ -23,6 +23,7 @@ Each token gets only the permissions its job needs:
 - The factory's own steps (posting comments, moving labels, enabling auto-merge, watching checks) use a token scoped to exactly those calls.
 - Agents get a separate token. It is read-only for triage, plan, review, and risk analysis. For build it can push and open pull requests, but it has no workflows permission, so a build agent cannot change files under `.github/workflows/`.
 - Checkouts never save a token in the repo's git config. The build agent pushes through `gh`'s git credential helper, which reads the agent token from the environment.
+- App tokens expire after one hour. The build and gate jobs can run for up to an hour, so each mints a fresh token after its long step (the agent run, or watching checks).
 
 ## How the review pipeline works
 
