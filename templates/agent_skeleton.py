@@ -63,8 +63,7 @@ def plan():
 
 
 def build():
-    # Implement on a branch, push with plain `git push` (git already uses
-    # GH_TOKEN), open/update a PR containing
+    # Implement on a branch, push, open/update a PR containing
     # f"Closes #{os.environ['ISSUE_NUMBER']}", then print the number:
     # print(f"pr_number={n}")
     raise NotImplementedError("run your coding agent here")

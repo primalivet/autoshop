@@ -4,8 +4,6 @@ on:
   issues:
     types: [labeled]
 
-# The factory acts only through your GitHub App (FACTORY_APP_ID and
-# FACTORY_APP_PRIVATE_KEY), so the default GITHUB_TOKEN needs no permissions.
 permissions: {}
 
 jobs:
