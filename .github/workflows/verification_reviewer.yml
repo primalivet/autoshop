@@ -75,7 +75,7 @@ jobs:
           model: ${{ inputs.model }}
           model_api_base: ${{ inputs.model_api_base || 'https://api.mistral.ai/v1' }}
           command: ${{ inputs.command }}
-          github_token: ${{ steps.agent-token.outputs.token }}
+          token: ${{ steps.agent-token.outputs.token }}
         env:
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
 
