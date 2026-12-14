@@ -14,16 +14,18 @@ An issue moves through five labels. A human creates the issue with the `new` lab
 
 There is no review label on issues. The pull request is what gets reviewed.
 
-The factory acts on GitHub only as a GitHub App, never with the default `GITHUB_TOKEN`. Events caused by the default token do not trigger new workflow runs, so a label move or a push made with it would stall the pipeline. Every factory workflow sets `permissions: {}`, so the default token has no access and anything that falls back to it fails loudly.
+The factory acts on GitHub only as a GitHub App, never with the default `GITHUB_TOKEN`. Events caused by the default token start no new workflow runs, so using it would stall the pipeline. Every factory workflow sets `permissions: {}`, which gives the default token no access, so a step that uses it by mistake fails with a permission error.
 
-Set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo. Each job mints its own installation token, so commits, PRs, and comments are attributed to the app's bot account. App tokens cannot cross a job boundary (the runner drops job outputs that match a masked secret), which is why the factory mints per job rather than accepting a pre-minted token.
+Set `FACTORY_APP_ID` and `FACTORY_APP_PRIVATE_KEY` from a GitHub App installed on the repo. Each job creates its own short-lived App token, because a token cannot be passed between jobs. Commits, PRs, and comments come from the App's bot account.
 
-Each token gets only the permissions its job needs:
+Each token has only the permissions its steps need:
 
-- The factory's own steps (posting comments, moving labels, enabling auto-merge, watching checks) use a token scoped to exactly those calls.
-- Agents get a separate token. It is read-only for triage, plan, review, and risk analysis. For build it can push and open pull requests, but it has no workflows permission, so a build agent cannot change files under `.github/workflows/`.
-- Checkouts never save a token in the repo's git config. The build agent pushes through `gh`'s git credential helper, which reads the agent token from the environment.
-- App tokens expire after one hour. The build and gate jobs can run for up to an hour, so each mints a fresh token after its long step (the agent run, or watching checks).
+- **Factory token:** posts comments, moves labels, enables auto-merge, and watches checks.
+- **Agent token:** read-only, except for `build`, where it can push and open pull requests.
+
+The build agent cannot change files under `.github/workflows/`, because its token lacks the App's workflows permission. It pushes through `gh`'s credential helper (the program git asks for a password), so no token is saved in the git config.
+
+App tokens expire after one hour, so the build and gate jobs create a fresh token after their long step.
 
 ## How the review pipeline works
 
@@ -82,7 +84,9 @@ The gate must not be a required check itself. It waits on required checks and wo
 
 1. Copy the two files from [`templates/`](templates/) into your repo under `.github/workflows/`.
 2. Set repository secrets:
-   - `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` — from a GitHub App installed on the repo (the factory's bot identity). Grant the App these repository permissions: Contents (read and write), Issues (read and write), Pull requests (read and write), Checks (read), and Commit statuses (read). A job that asks for a permission the App lacks fails when it mints its token.
+   - `FACTORY_APP_ID` + `FACTORY_APP_PRIVATE_KEY` — from a GitHub App installed on the repo. A job fails if the App lacks a permission it asks for, so grant:
+     - Contents, Issues, and Pull requests: read and write
+     - Checks and Commit statuses: read
    - `MODEL_API_KEY` — a key for the model backend your agents use
 3. In `factory_verification.yml` and `factory_build.yml`, set the `model` input. Override the default agent with `agent_command` (see [Agents](#agents)), use `model_map` for a per-reviewer model, and the `run_*` inputs to turn reviewers on or off.
 4. Set `run_oracle: true` to switch on the oracle check, and pass an `oracle_config` with the protections you want.
