@@ -79,8 +79,6 @@ jobs:
     outputs:
       reviewers: ${{ steps.build.outputs.reviewers }}
       count: ${{ steps.build.outputs.count }}
-      # Verdicts the roll-ups must find. A name with no verdict file counts
-      # as RED, so a reviewer that crashes cannot drop out of the vote.
       expected_for_risk: ${{ steps.build.outputs.expected_for_risk }}
       expected: ${{ steps.build.outputs.expected }}
     steps:
@@ -129,11 +127,6 @@ jobs:
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
-  # Aggregator: runs after the reviewers and the oracle, reads their verdicts
-  # (artifacts) and their review comments on the PR. GREEN lets GitHub
-  # auto-merge proceed when this check is required; RED fails the check and
-  # holds the merge. !cancelled() still runs it after a reviewer fails, but
-  # not after someone cancels the run.
   automerge_risk:
     needs: [matrix, review, oracle]
     if: ${{ !cancelled() && inputs.run_automerge_risk }}
@@ -149,9 +142,6 @@ jobs:
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
-  # Deterministic config-driven guard (no model). Runs beside the reviewers;
-  # its artifact feeds the aggregate verdict and the automerge_risk reviewer,
-  # which waits for it.
   oracle:
     if: inputs.run_oracle
     uses: ./.github/workflows/verification_oracle.yml
