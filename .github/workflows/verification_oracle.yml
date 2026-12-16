@@ -164,7 +164,7 @@ jobs:
 
           with open("/tmp/oracle.md", "w") as f:
               f.write("\n".join(lines) + "\n")
-          with open("/tmp/oracle-verdict.txt", "w") as f:
+          with open("/tmp/verdict.txt", "w") as f:
               f.write(verdict + "\n")
           print("oracle verdict:", verdict)
           __ORACLE__
@@ -172,7 +172,7 @@ jobs:
       - name: Extract verdict
         id: verdict
         run: |
-          v=$(cat /tmp/oracle-verdict.txt)
+          v=$(cat /tmp/verdict.txt)
           echo "verdict=$v" >> "$GITHUB_OUTPUT"
           echo "FACTORY-ORACLE: $v" >> "$GITHUB_STEP_SUMMARY"
 
@@ -181,7 +181,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
         run: |
-          v=$(cat /tmp/oracle-verdict.txt)
+          v=$(cat /tmp/verdict.txt)
           if [ "$v" = "RED" ]; then
             # Fixed signal label the gate relies on; the bypass label itself is
             # configurable in oracle_config and is never the gate's signal.
@@ -207,7 +207,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: verdict-oracle
-          path: /tmp/oracle-verdict.txt
+          path: /tmp/verdict.txt
 
       - name: RED fails the check
         if: steps.verdict.outputs.verdict == 'RED'

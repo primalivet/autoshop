@@ -79,6 +79,10 @@ jobs:
     outputs:
       reviewers: ${{ steps.build.outputs.reviewers }}
       count: ${{ steps.build.outputs.count }}
+      # Verdicts the roll-ups must find. A name with no verdict file counts
+      # as RED, so a reviewer that crashes cannot drop out of the vote.
+      expected_for_risk: ${{ steps.build.outputs.expected_for_risk }}
+      expected: ${{ steps.build.outputs.expected }}
     steps:
       - id: build
         env:
@@ -87,6 +91,8 @@ jobs:
           CODE: ${{ inputs.run_code }}
           COMMENTS: ${{ inputs.run_comments }}
           DOCS: ${{ inputs.run_docs }}
+          ORACLE: ${{ inputs.run_oracle }}
+          AUTOMERGE_RISK: ${{ inputs.run_automerge_risk }}
         run: |
           list='[]'
           add() { if [ "$2" = "true" ]; then list=$(jq -c --arg n "$1" '. + [{name:$n}]' <<<"$list"); fi; }
@@ -97,6 +103,12 @@ jobs:
           add docs "$DOCS"
           echo "reviewers=$list" >> "$GITHUB_OUTPUT"
           echo "count=$(jq 'length' <<<"$list")" >> "$GITHUB_OUTPUT"
+
+          expected=$(jq -c 'map(.name)' <<<"$list")
+          [ "$ORACLE" = "true" ] && expected=$(jq -c '. + ["oracle"]' <<<"$expected")
+          echo "expected_for_risk=$expected" >> "$GITHUB_OUTPUT"
+          [ "$AUTOMERGE_RISK" = "true" ] && expected=$(jq -c '. + ["automerge_risk"]' <<<"$expected")
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
 
   review:
     needs: matrix
@@ -117,15 +129,18 @@ jobs:
       FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
-  # Aggregator: runs after all other reviewers, reads their verdicts (artifacts)
-  # and their review comments on the PR. GREEN lets GitHub auto-merge proceed
-  # when this check is required; RED fails the check and holds the merge.
+  # Aggregator: runs after the reviewers and the oracle, reads their verdicts
+  # (artifacts) and their review comments on the PR. GREEN lets GitHub
+  # auto-merge proceed when this check is required; RED fails the check and
+  # holds the merge. !cancelled() still runs it after a reviewer fails, but
+  # not after someone cancels the run.
   automerge_risk:
-    needs: review
-    if: always() && inputs.run_automerge_risk
+    needs: [matrix, review, oracle]
+    if: ${{ !cancelled() && inputs.run_automerge_risk }}
     uses: ./.github/workflows/verification_automerge_risk.yml
     with:
       pr_number: ${{ inputs.pr_number }}
+      expected: ${{ needs.matrix.outputs.expected_for_risk }}
       model: ${{ inputs.model }}
       model_api_base: ${{ inputs.model_api_base }}
       command: ${{ inputs.agent_command }}
@@ -135,7 +150,8 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   # Deterministic config-driven guard (no model). Runs beside the reviewers;
-  # its artifact feeds the aggregate verdict and the automerge_risk reviewer.
+  # its artifact feeds the aggregate verdict and the automerge_risk reviewer,
+  # which waits for it.
   oracle:
     if: inputs.run_oracle
     uses: ./.github/workflows/verification_oracle.yml
@@ -147,8 +163,8 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
 
   verdict:
-    needs: [review, automerge_risk, oracle]
-    if: always()
+    needs: [matrix, review, automerge_risk, oracle]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     outputs:
       verdict: ${{ steps.aggregate.outputs.verdict }}
@@ -160,21 +176,46 @@ jobs:
           path: verdicts
 
       - id: aggregate
+        env:
+          EXPECTED: ${{ needs.matrix.outputs.expected }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
           red=0
-          any=0
-          for f in verdicts/verdict-*/verdict.txt; do
-            [ -e "$f" ] || continue
-            any=1
-            n=$(basename "$(dirname "$f")" | sed 's/^verdict-//')
-            v=$(cat "$f")
-            echo "- $n: $v" >> rollup.md
-            [ "$v" = "GREEN" ] || red=1
-          done
-          if [ "$any" -ne 1 ]; then
-            echo "::error::No reviewer verdicts found"
+          : > rollup.md
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::The reviewer list is unknown because the matrix job did not finish"
+            echo "- reviewer list: RED (unknown)" >> rollup.md
+            red=1
+          elif [ "$(jq 'length' <<<"$EXPECTED")" -eq 0 ]; then
+            echo "::error::No reviewers are enabled"
             exit 1
           fi
+
+          # Every expected name counts. A missing file is RED, so a reviewer
+          # that crashed before uploading cannot drop out of the vote.
+          for n in $(jq -r '.[]' <<<"${EXPECTED:-[]}"); do
+            f="verdicts/verdict-$n/verdict.txt"
+            v=""
+            [ -f "$f" ] && v=$(tr -d '[:space:]' < "$f")
+            case "$v" in
+              GREEN) ;;
+              RED) red=1 ;;
+              "") v="RED (missing)"; red=1 ;;
+              *) v="RED (unreadable verdict)"; red=1 ;;
+            esac
+            echo "- $n: $v" >> rollup.md
+          done
+
+          # A job that failed or was cancelled holds the merge even if every
+          # verdict file it left says GREEN.
+          failed=$(jq -r 'to_entries[]
+            | select(.value.result == "failure" or .value.result == "cancelled")
+            | "- job \(.key): RED (\(.value.result))"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "$failed" >> rollup.md
+            red=1
+          fi
+
           if [ "$red" -eq 1 ]; then v=RED; else v=GREEN; fi
           echo "verdict=$v" >> "$GITHUB_OUTPUT"
           { echo "## 🏭 Factory verification: **$v**"; echo; cat rollup.md; } >> "$GITHUB_STEP_SUMMARY"
