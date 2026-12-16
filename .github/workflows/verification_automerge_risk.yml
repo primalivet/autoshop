@@ -6,6 +6,10 @@ on:
       pr_number:
         required: true
         type: number
+      expected:
+        description: 'JSON array of verdict names to read. A name with no verdict file counts as RED. Empty means the list is unknown, which also counts as RED.'
+        required: true
+        type: string
       model:
         required: false
         type: string
@@ -64,17 +68,28 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ inputs.pr_number }}
+          EXPECTED: ${{ inputs.expected }}
         run: |
           {
+            # Each line must keep the "- <name>: RED" shape: the default
+            # agent's strict rule forces RED when it sees one.
             : > /tmp/verdicts.md
-            if compgen -G "verdicts/verdict-*/verdict.txt" > /dev/null; then
-              for f in verdicts/verdict-*/verdict.txt; do
-                n=$(basename "$(dirname "$f")" | sed 's/^verdict-//')
-                echo "- $n: $(cat "$f")" >> /tmp/verdicts.md
-              done
-            else
+            if [ -z "$EXPECTED" ]; then
+              echo "- reviewer list: RED (unknown, the matrix job did not finish)" >> /tmp/verdicts.md
+            elif [ "$(jq 'length' <<<"$EXPECTED")" -eq 0 ]; then
               echo "- (no other reviewers ran)" >> /tmp/verdicts.md
             fi
+            for n in $(jq -r '.[]' <<<"${EXPECTED:-[]}"); do
+              f="verdicts/verdict-$n/verdict.txt"
+              v=""
+              [ -f "$f" ] && v=$(tr -d '[:space:]' < "$f")
+              case "$v" in
+                GREEN|RED) ;;
+                "") v="RED (missing)" ;;
+                *) v="RED (unreadable verdict)" ;;
+              esac
+              echo "- $n: $v" >> /tmp/verdicts.md
+            done
 
             gh pr view "$PR" --json comments --jq '
               [.comments[]
