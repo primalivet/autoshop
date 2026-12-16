@@ -160,7 +160,16 @@ jobs:
             echo
             echo "<!-- factory-review:automerge_risk -->"
             echo
-            head -c 60000 "$REPORT"
+            if [ "$(wc -c < "$REPORT")" -gt 60000 ]; then
+              head -c 60000 "$REPORT"
+              echo
+              echo
+              echo "_Report cut to fit GitHub's comment limit._"
+              echo
+              tail -n 1 "$REPORT"
+            else
+              cat "$REPORT"
+            fi
           } > comment.md
           gh pr comment "$PR" --body-file comment.md
 
