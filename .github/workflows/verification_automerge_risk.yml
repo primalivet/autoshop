@@ -125,6 +125,7 @@ jobs:
 
       - name: Extract verdict (deterministic)
         id: verdict
+        if: ${{ !cancelled() }}
         env:
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
@@ -139,25 +140,29 @@ jobs:
           echo "verdict=$v" >> "$GITHUB_OUTPUT"
           echo "AUTO-MERGE: $([ "$v" = GREEN ] && echo SAFE || echo UNSAFE)" >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: verdict-automerge_risk
+          path: verdict.txt
+          overwrite: true
+
       - name: Post review comment
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
+          [ -s "$REPORT" ] || exit 0
           {
             echo "## 🏭 Factory review — \`automerge_risk\`"
             echo
             echo "<!-- factory-review:automerge_risk -->"
             echo
-            cat "$REPORT"
+            head -c 60000 "$REPORT"
           } > comment.md
           gh pr comment "$PR" --body-file comment.md
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verdict-automerge_risk
-          path: verdict.txt
 
       - name: RED fails the check (auto-merge holds)
         if: steps.verdict.outputs.verdict == 'RED'

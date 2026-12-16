@@ -77,6 +77,7 @@ jobs:
 
       - name: Extract verdict (deterministic)
         id: verdict
+        if: ${{ !cancelled() }}
         env:
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
@@ -91,25 +92,29 @@ jobs:
           echo "verdict=$v" >> "$GITHUB_OUTPUT"
           echo "FACTORY-REVIEW ${{ inputs.reviewer }}: $v" >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: verdict-${{ inputs.reviewer }}
+          path: verdict.txt
+          overwrite: true
+
       - name: Post review comment
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ inputs.pr_number }}
           REPORT: ${{ steps.agent.outputs.report_path }}
         run: |
+          [ -s "$REPORT" ] || exit 0
           {
             echo "## 🏭 Factory review — \`${{ inputs.reviewer }}\`"
             echo
             echo "<!-- factory-review:${{ inputs.reviewer }} -->"
             echo
-            cat "$REPORT"
+            head -c 60000 "$REPORT"
           } > comment.md
           gh pr comment "$PR" --body-file comment.md
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verdict-${{ inputs.reviewer }}
-          path: verdict.txt
 
       - name: RED fails the job
         if: steps.verdict.outputs.verdict == 'RED'

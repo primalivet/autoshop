@@ -208,6 +208,7 @@ jobs:
         with:
           name: verdict-oracle
           path: /tmp/verdict.txt
+          overwrite: true
 
       - name: RED fails the check
         if: steps.verdict.outputs.verdict == 'RED'
